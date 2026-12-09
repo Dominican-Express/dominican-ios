@@ -27,6 +27,9 @@ DEFINE FIELD OVERWRITE source ON stream_msg TYPE string;
 -- con un id ya usado trae otra, y no debe darse por repetido en silencio.
 DEFINE FIELD OVERWRITE digest ON stream_msg TYPE string;
 DEFINE FIELD OVERWRITE at     ON stream_msg TYPE datetime VALUE time::now() READONLY;
+-- Hora del EVENTO (la que trae el mensaje); `at` es cuándo se aplicó. La
+-- diferencia es el retraso de punta a punta del flujo (stream_bench.py).
+DEFINE FIELD OVERWRITE event_at ON stream_msg TYPE option<datetime>;
 
 -- Aplica un mensaje. Devuelve { status, reason, duplicate }.
 -- Los rechazos se GUARDAN y no se lanzan: un THROW desharía también el apunte
@@ -35,10 +38,21 @@ DEFINE FIELD OVERWRITE at     ON stream_msg TYPE datetime VALUE time::now() READ
 -- fn::place_order. Un rechazo es definitivo para ese id, como un pago hecho:
 -- releer el topic no lo reintenta. Un pago que deba repetirse es un mensaje
 -- nuevo, con id nuevo.
+--
+-- `$at` es la hora del EVENTO, la que pone quien emite el pago, y es la que
+-- queda en el libro. Sin ella, el apunte llevaba la hora en que el consumidor
+-- lo aplicaba, y Kafka solo ordena dentro de una partición: los tres saltos de
+-- un anillo salen de cuentas distintas, van a particiones distintas y pueden
+-- aplicarse en otro orden. Medido: el último salto quedó 17 ms antes que el
+-- primero, el detector vio el importe SUBIR y lo dejó en «posible anillo».
+-- Se acota a 7 días hacia atrás, lo que Kafka guarda un topic por defecto
+-- (así releerlo sigue funcionando), y a un minuto hacia delante (relojes que no
+-- cuadran del todo): nadie de fuera puede apuntar pagos en otra fecha.
 DEFINE FUNCTION OVERWRITE fn::stream_apply($key: string, $from: record<account>,
-        $to: record<account>, $amount: decimal, $kind: string, $source: string) {
+        $to: record<account>, $amount: decimal, $kind: string, $source: string,
+        $at: option<datetime>) {
     LET $id = type::record('stream_msg', $key);
-    LET $digest = crypto::sha256(<string>[$from, $to, $amount, $kind]);
+    LET $digest = crypto::sha256(<string>[$from, $to, $amount, $kind, $at]);
     LET $prev = (SELECT * FROM ONLY $id);
     IF $prev != NONE {
         IF $prev.digest != $digest {
@@ -60,6 +74,8 @@ DEFINE FUNCTION OVERWRITE fn::stream_apply($key: string, $from: record<account>,
             -- sin esto, el ASSERT de txn.kind lanzaría y el consumidor se
             -- quedaría reintentando el mismo mensaje.
             'invalid_kind'
+        } ELSE IF $at != NONE AND ($at > time::now() + 1m OR $at < time::now() - 7d) {
+            'invalid_time'
         } ELSE IF $f.currency != $t.currency {
             'currency_mismatch'
         } ELSE IF $f.frozen_at != NONE {
@@ -72,12 +88,12 @@ DEFINE FUNCTION OVERWRITE fn::stream_apply($key: string, $from: record<account>,
 
     IF $reason != NONE {
         CREATE $id SET status = 'rejected', reason = $reason, from = $from, to = $to,
-            amount = $amount, source = $source, digest = $digest;
+            amount = $amount, source = $source, digest = $digest, event_at = $at;
         RETURN { status: 'rejected', reason: $reason, duplicate: false };
     };
 
-    LET $tx = fn::transfer($from, $to, $amount, $kind, NONE);
+    LET $tx = fn::transfer($from, $to, $amount, $kind, NONE, $at);
     CREATE $id SET status = 'done', from = $from, to = $to, amount = $amount,
-        txn = $tx, source = $source, digest = $digest;
+        txn = $tx, source = $source, digest = $digest, event_at = $at;
     RETURN { status: 'done', reason: NONE, duplicate: false };
 } PERMISSIONS NONE;

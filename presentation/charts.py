@@ -239,12 +239,31 @@ def raft():
     return save(fig, "raft")
 
 
+def ingestion():
+    """«Ingestion rate, measured»: lo que acepta Kafka frente a lo que aplica
+    SurrealDB (db/STREAMING.md, sección 6; MacBook Air M3, 2026-12-09)."""
+    fig, ax = plt.subplots(figsize=(12, 3.1))
+    clean(ax)
+    rows = [("Kafka accepts, acks=all", 5800, "about 5,800 msg/s", LINE),
+            ("1 consumer into SurrealDB", 180, "180 msg/s", VIOLET),
+            ("3 consumers, 3 partitions", 290, "about 290 msg/s", VIOLET)]
+    for i, (name, v, label, col) in enumerate(rows):
+        y = len(rows) - i
+        ax.barh(y, v, height=0.5, color=c(col))
+        ax.text(-60, y, name, size=21, ha="right", va="center", color=c(TEXT))
+        ax.text(v + 60, y, label, family=MONO, size=20, va="center", color=c(TEXT))
+    ax.set_xlim(-3300, 9000)
+    ax.set_ylim(0.4, len(rows) + 0.6)
+    return save(fig, "ingestion")
+
+
 def all_charts():
     return {
         "race": race(),
         "ibm": ibm(),
         "redteam": redteam(),
         "raft": raft(),
+        "ingestion": ingestion(),
         "install": terminal("install", [(r"ALL PASSED", VIOLET)]),
     }
 

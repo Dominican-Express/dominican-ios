@@ -65,7 +65,11 @@ each message id in the same transaction as the payment: a message delivered
 twice is paid once. Fraud alerts leave through a second topic, so every
 dashboard sees them whichever node raised them. We chose Kafka over Redis
 Streams because a payment that was accepted cannot be lost, and Kafka keeps
-it on disk where it can be read again ([db/STREAMING.md](db/STREAMING.md)).
+it on disk where it can be read again. The whole pipeline (Kafka in KRaft mode,
+SurrealDB, a continuous producer, the consumer, the alert bridge and a
+dashboard) starts with `cd db && docker compose up -d --build`; measured, one
+consumer books about 180 payments per second, 10 to 30 ms after they happen
+([db/STREAMING.md](db/STREAMING.md)).
 
 ## How results are verified
 
@@ -97,6 +101,7 @@ git clone https://github.com/Dominican-Express/dominican-ios.git && cd dominican
 ./db/demo/demo.sh stage           # a clean bank for the live demo, then attack and coverup
 ./db/demo/demo.sh cluster-up      # HAProxy :8100, two SurrealDB nodes, PD, three TiKV
 ./db/demo/demo.sh kafka-up        # Kafka :9092 for the streaming demo (db/STREAMING.md)
+(cd db && docker compose up -d --build)   # or the streaming pipeline in Docker, Kafka in KRaft mode
 ```
 
 Start with [db/README.md](db/README.md).
