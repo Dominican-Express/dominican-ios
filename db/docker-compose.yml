@@ -1,0 +1,153 @@
+# Dominican Express: Kafka (KRaft, sin Zookeeper) + SurrealDB + el flujo entero.
+#
+#   cd db
+#   docker compose up -d --build        # todo: ~1 min la primera vez
+#   docker compose logs -f consumer     # los pagos entrando en SurrealDB
+#   docker compose logs -f dashboard    # las alertas de fraude que salen por Kafka
+#   docker compose run --rm queries     # las consultas de comprobación
+#   docker compose run --rm test        # la prueba de caída del consumidor (~1 min)
+#   docker compose down -v              # parar y borrar los datos
+#
+# Guía completa: db/STREAMING.md, sección 3.
+#
+# Los puertos se publican solo en 127.0.0.1: nada queda abierto a la red.
+# Desde el anfitrión: Kafka en localhost:9092 y SurrealDB en localhost:8099
+# (Surrealist: ws://localhost:8099, root / root, namespace dx, base stream).
+
+x-app: &app
+  build:
+    context: .
+    dockerfile: stream/Dockerfile
+  image: dominican-stream:latest
+  # Ctrl-C y no SIGTERM: los scripts lo atienden, así el consumidor confirma lo
+  # aplicado y entrega sus particiones al momento al pararlo.
+  stop_signal: SIGINT
+  environment:
+    KAFKA_BOOTSTRAP: kafka:29092
+    SURREAL_URL: http://surrealdb:8000
+    SURREAL_WS: ws://surrealdb:8000/rpc
+    SURREAL_NS: dx
+    SURREAL_DB: stream
+    SURREAL_USER: root
+    SURREAL_PASS: root
+
+services:
+  kafka:
+    image: apache/kafka:3.9.1
+    environment:
+      # Un solo proceso que es a la vez broker y controlador: modo KRaft. El
+      # quórum de Raft que antes llevaba Zookeeper vive dentro de Kafka.
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      # Dos puertas: kafka:29092 para los contenedores y localhost:9092 para
+      # el anfitrión. Cada cliente recibe la dirección por la que entró.
+      KAFKA_LISTENERS: INTERNAL://:29092,EXTERNAL://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:29092,EXTERNAL://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      # Un broker: una copia de cada partición (STREAMING.md, límites).
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      # Los topics los crea `init` con sus particiones; uno mal escrito no
+      # debe aparecer solo.
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_HEAP_OPTS: -Xmx512m -Xms512m
+      # Los mensajes en el volumen, no en la capa del contenedor: sobreviven a
+      # `docker compose down` (sin -v), igual que la base.
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    ports:
+      - "127.0.0.1:9092:9092"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+
+  surrealdb:
+    image: surrealdb/surrealdb:v3.2.4
+    user: root
+    command: start --username root --password root --bind 0.0.0.0:8000 surrealkv:/data/dominican
+    environment:
+      # Como `demo.sh up`: SurrealKV con versiones, para la máquina del tiempo.
+      SURREAL_DATASTORE_VERSIONED: "true"
+      SURREAL_DATASTORE_RETENTION: 30d
+    ports:
+      - "127.0.0.1:8099:8000"
+    volumes:
+      - surreal-data:/data
+    healthcheck:
+      test: ["CMD", "/surreal", "is-ready", "--endpoint", "http://127.0.0.1:8000"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+  # Esquema, semilla, 2.000 clientes sintéticos y los tres topics, la primera
+  # vez. Si la base ya existe la deja como está (stream_init.py --reset borra).
+  init:
+    <<: *app
+    command: python3 stream_init.py --customers ${CUSTOMERS:-2000}
+    depends_on:
+      kafka: {condition: service_healthy}
+      surrealdb: {condition: service_healthy}
+    restart: "no"
+
+  # Kafka → SurrealDB: cada pago con fn::stream_apply, offset después del OK.
+  consumer:
+    <<: *app
+    command: python3 stream_consumer.py --sweep 2 --stats 10
+    depends_on:
+      init: {condition: service_completed_successfully}
+    restart: unless-stopped
+
+  # SurrealDB → Kafka: las alertas de fraude al topic fraud-alerts.
+  bridge:
+    <<: *app
+    command: python3 alert_bridge.py
+    depends_on:
+      init: {condition: service_completed_successfully}
+    restart: unless-stopped
+
+  # Un panel de analista que lee las alertas de Kafka, no de SurrealDB.
+  dashboard:
+    <<: *app
+    command: python3 alert_feed.py --group dashboard
+    depends_on:
+      init: {condition: service_completed_successfully}
+    restart: unless-stopped
+
+  # La red de tarjetas y los otros bancos: pagos continuos.
+  producer:
+    <<: *app
+    command: python3 stream_producer.py live --customers ${CUSTOMERS:-2000} --rate ${RATE:-10} --fraud-every ${FRAUD_EVERY:-30}
+    depends_on:
+      consumer: {condition: service_started}
+    restart: unless-stopped
+
+  # Bajo demanda: `docker compose run --rm queries`.
+  queries:
+    <<: *app
+    command: python3 stream_queries.py
+    profiles: ["tools"]
+
+  # Bajo demanda, con el productor parado: `docker compose run --rm bench` (~5 min).
+  bench:
+    <<: *app
+    command: python3 stream_bench.py --customers ${CUSTOMERS:-2000}
+    profiles: ["tools"]
+
+  # Bajo demanda: `docker compose run --rm test`. La prueba de caída (60/61/59),
+  # en sus propias bases y topics: no toca la demo.
+  test:
+    <<: *app
+    command: python3 stream_test.py
+    profiles: ["tools"]
+
+volumes:
+  kafka-data:
+  surreal-data:

@@ -20,6 +20,7 @@ Al final, sin Kafka, sobre la base del modo bueno: 8 copias del mismo mensaje
 a la vez deben cobrarse una sola vez, y un mensaje distinto con un id ya
 usado debe rechazarse (id_reused).
 """
+import datetime
 import json
 import os
 import subprocess
@@ -33,16 +34,16 @@ from confluent_kafka.admin import AdminClient, NewTopic
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
-from stream_common import KAFKA, Surreal, acc  # noqa: E402
+from stream_common import KAFKA, Surreal, acc, event_time, parse  # noqa: E402
+from stream_init import load_database  # noqa: E402
 
 M, CRASH = 60, 25
 EXPECT = {"safe": "==", "no-dedup": "!=", "commit-first": "!="}
 
 
 def fresh_db(name):
-    env = {**os.environ, "SURREAL_DB": name}
-    subprocess.run(["./apply.sh"], cwd=HERE, env=env, check=True, capture_output=True)
-    subprocess.run(["./surql.sh", "01_seed.surql"], cwd=HERE, env=env, check=True, capture_output=True)
+    # Python puro (stream_init): la prueba corre igual en Docker, sin zsh ni curl.
+    load_database(name, customers=0, reset=True)
 
 
 def state(db):
@@ -133,6 +134,31 @@ def concurrent_copies():
     print(f"copias a la vez cobradas {paid} vez de 8 llamadas; id reutilizado con otro importe: "
           f"{reused['reason']}, solo con otro tipo: {kind_only['reason']}; tipo `card` desde fuera: "
           f"{card['reason']}  {'ok' if ok else 'FALLO'}")
+    return ok and event_time_checks(db)
+
+
+def event_time_checks(db):
+    """La hora del evento: es la que queda en el libro, acotada, y bien escrita."""
+    hour_ago = event_time(datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=1))
+    too_old = event_time(datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=8))
+    booked = db.last(f"RETURN fn::stream_apply('evt-hour', {acc('jose')}, {acc('sara')}, 3.00dec, "
+                     f"'transfer', 'test', <datetime>'{hour_ago}');")
+    at = db.last("RETURN (SELECT VALUE txn.at FROM ONLY stream_msg:`evt-hour`);")
+    old = db.last(f"RETURN fn::stream_apply('evt-old', {acc('jose')}, {acc('sara')}, 3.00dec, "
+                  f"'transfer', 'test', <datetime>'{too_old}');")
+    bad_at = []
+    for wrong in ("yesterday", "2026-02-30T10:00:00.0Z"):  # mal escrita, y una fecha que no existe
+        try:
+            parse(json.dumps({"id": "x", "from": "jose", "to": "sara", "amount": "1", "at": wrong}))
+            bad_at.append("accepted")
+        except ValueError as e:
+            bad_at.append(str(e))
+    bad_at = "/".join(bad_at)
+    same = str(at).rstrip("Z")[:23] == hour_ago.rstrip("Z")[:23]
+    ok = (booked["status"] == "done" and same and old["reason"] == "invalid_time"
+          and bad_at == "bad_at/bad_at")
+    print(f"hora del evento: apuntado a la hora del mensaje {'sí' if same else f'NO ({at})'}; "
+          f"de hace 8 días: {old['reason']}; mal escrita y 30 de febrero: {bad_at}  {'ok' if ok else 'FALLO'}")
     return ok
 
 

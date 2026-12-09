@@ -283,16 +283,19 @@ TiKV: [CLUSTER.md](CLUSTER.md).
 ## I. Payments in and alerts out through Kafka (terminals)
 
 Needs Java 11 or newer once; the first `kafka-up` downloads Kafka 3.9.1
-(~120 MB). Full explanation and the Kafka against Redis Streams decision:
-[STREAMING.md](STREAMING.md).
+(~120 MB). With Docker instead, `cd db && docker compose up -d --build` starts
+all of it (STREAMING.md, 3.1). Full explanation and the Kafka against Redis
+Streams decision: [STREAMING.md](STREAMING.md).
 
 ```sh
 ./db/demo/demo.sh kafka-up        # Kafka on 127.0.0.1:9092 (about 20 s)
-./db/demo/demo.sh stream-reset    # database `stream` with the seed, empty topics
+./db/demo/demo.sh stream-reset    # database `stream`, seed and 2,000 customers, empty topics (~45 s; CUSTOMERS=0 for the seed only)
 ./db/demo/demo.sh stream-consume  # terminal 1
 ./db/demo/demo.sh stream-bridge   # terminal 2
 ./db/demo/demo.sh stream-alerts   # terminal 3
 ./db/demo/demo.sh stream-produce  # terminal 4: 15 payments and 1 repeated message, about 15 s
+./db/demo/demo.sh stream-live     # or: continuous payments, a ring every 30 s (Ctrl-C to stop)
+./db/demo/demo.sh stream-queries  # what the stream left in SurrealDB
 ./db/demo/demo.sh stream-test     # optional, about 1 min: the consumer killed mid-stream
 ```
 

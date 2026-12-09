@@ -28,15 +28,35 @@ _AUTH = "Basic " + base64.b64encode(
 
 class Surreal:
     """Una conexión HTTP que se reutiliza: abrir una por mensaje costaba más
-    que el propio pago."""
+    que el propio pago.
+
+    Con token y no con usuario y contraseña en cada petición: con Basic, el
+    servidor comprueba la contraseña de root con argon2 (lento a propósito)
+    en CADA petición. Medido en local: 10,7 ms por petición con Basic, 0,12 ms
+    con token. El consumidor tardaba 15 ms por pago, y 10 eran eso."""
 
     def __init__(self, db=DB):
         u = urlparse(URL)
         self.host, self.port, self.db = u.hostname, u.port, db
         self.conn = http.client.HTTPConnection(self.host, self.port, timeout=60)
+        self.auth = self._signin()
 
-    def sql(self, text):
-        headers = {"Accept": "application/json", "Authorization": _AUTH,
+    def _signin(self):
+        body = json.dumps({"user": os.environ.get("SURREAL_USER", "root"),
+                           "pass": os.environ.get("SURREAL_PASS", "root")})
+        try:
+            self.conn.request("POST", "/signin", body=body.encode(),
+                              headers={"Accept": "application/json", "Content-Type": "application/json"})
+            tok = json.loads(self.conn.getresponse().read()).get("token")
+            tok = tok.get("access") if isinstance(tok, dict) else tok
+            if tok:
+                return f"Bearer {tok}"
+        except (http.client.HTTPException, ConnectionError, ValueError):
+            self.conn = http.client.HTTPConnection(self.host, self.port, timeout=60)
+        return _AUTH          # si no hay token, como antes
+
+    def sql(self, text, _renewed=False):
+        headers = {"Accept": "application/json", "Authorization": self.auth,
                    "surreal-ns": NS, "surreal-db": self.db}
         # Un reintento si la conexión se cortó (el servidor cierra las que
         # llevan rato quietas). Repetir es seguro: fn::stream_apply es
@@ -45,12 +65,18 @@ class Surreal:
         for attempt in (1, 2):
             try:
                 self.conn.request("POST", "/sql", body=text.encode(), headers=headers)
-                raw = self.conn.getresponse().read()
+                resp = self.conn.getresponse()
+                raw, status = resp.read(), resp.status
                 break
             except (http.client.HTTPException, ConnectionError):
                 self.conn = http.client.HTTPConnection(self.host, self.port, timeout=60)
                 if attempt == 2:
                     raise
+        # El token caduca (root: 1 h por defecto) y el servidor contesta 401 en
+        # texto plano: se pide otro y se repite la petición una vez.
+        if status == 401 and not _renewed and self.auth.startswith("Bearer"):
+            self.auth = self._signin()
+            return self.sql(text, _renewed=True)
         try:
             out = json.loads(raw)
         except ValueError:
@@ -85,6 +111,22 @@ def acc(name):
 _KEY = re.compile(r"[A-Za-z0-9_-]{1,64}")
 _AMOUNT = re.compile(r"[0-9]{1,9}(\.[0-9]{1,2})?")
 KINDS = ("transfer", "bizum", "payroll")   # lo que llega de fuera (txn.kind)
+# Hora del evento en UTC, siempre con fracción: SurrealDB 3.2.4 ordena mal en
+# los índices una hora sin fracción frente a otra con ella (DECISIONS.md, 23).
+_AT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{1,9}Z")
+
+
+def event_time(t=None):
+    """Hora del evento para el mensaje: ISO en UTC con microsegundos siempre
+    (isoformat() los quita cuando valen 0)."""
+    import datetime
+    t = datetime.datetime.now(datetime.timezone.utc) if t is None else t
+    return t.strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+
+
+def at_literal(m):
+    """La hora del mensaje como valor SurrealQL, o NONE si no trae."""
+    return f"<datetime>{json.dumps(m['at'])}" if m.get("at") else "NONE"
 
 
 def money(s):
@@ -115,4 +157,20 @@ def parse(raw):
     m.setdefault("kind", "transfer")   # los mensajes sin tipo son transferencias
     if m["kind"] not in KINDS:
         raise ValueError("bad_kind")
+    if m.get("at") is not None and not _valid_at(m["at"]):
+        raise ValueError("bad_at")
     return m
+
+
+def _valid_at(at):
+    """Forma ISO Y fecha que existe: «2026-02-30» encaja en la forma, SurrealDB
+    no la puede convertir, y el consumidor se pararía en ese mensaje para
+    siempre. Aquí va a la cola de mensajes muertos."""
+    import datetime
+    if not isinstance(at, str) or not _AT.fullmatch(at):
+        return False
+    try:
+        datetime.datetime.strptime(at.split(".")[0], "%Y-%m-%dT%H:%M:%S")
+    except ValueError:
+        return False
+    return True

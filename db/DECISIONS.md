@@ -32,6 +32,7 @@ explained in [FUNDAMENTALS.md](FUNDAMENTALS.md); the critical assessment is in
 | 21 | Kafka at the edges for streaming, not Redis Streams |
 | 22 | Login attempt limit inside the record access, counted so that parallel attempts cannot skip it |
 | 23 | Impossible travel in milliseconds, with a minimum distance; datetimes in indexes do not order fractions |
+| 24 | Streamed payments are booked at their event time, carried in the Kafka message |
 
 ## 1. SurrealDB instead of the alternatives
 
@@ -540,7 +541,8 @@ subscribers (23 and 24 of 30, [REFLECTION.md](REFLECTION.md)).
 topic `payments` in, keyed by source account, applied by a consumer through
 `fn::stream_apply`; topic `fraud-alerts` out, filled by a bridge with one live
 query per node. SurrealDB stays the source of truth: Kafka never decides
-whether a payment is valid. One local broker in KRaft mode, Kafka 3.9.1.
+whether a payment is valid. One broker in KRaft mode, Kafka 3.9.1, run either
+natively or with `db/docker-compose.yml`, which starts the whole pipeline.
 
 **Alternatives considered.** Redis Streams (rejected: entries live in memory
 and replicate asynchronously, so a failover can lose acknowledged writes; one
@@ -647,3 +649,37 @@ and its check falls.
 
 **Consequences and costs.** A real journey under 1 km is never flagged, which
 is fine: nobody clones a card to use it on the same street.
+
+## 24. Streamed payments are booked at their event time, carried in the Kafka message
+
+**Context.** The first continuous run of the producer planted a money-mule ring
+(three hops, 900, 880 and 860 EUR) and the detector called it only a "possible
+ring". The ledger showed why: the last hop was booked 17 ms before the first.
+Kafka keeps order inside a partition, the key is the source account, and the
+three hops leave from three different accounts, so they travel in different
+partitions and the consumer applied them in another order. Each payment was
+booked at the time it was applied, so the amounts seemed to go up.
+
+**Decision.** The producer writes the event time in each message (`at`, UTC,
+always with microseconds) and `fn::stream_apply` books the payment at that
+time. It must be at most 7 days old and at most one minute ahead, so an
+outside sender cannot rewrite the past or the future; outside that window the
+payment is refused as `invalid_time`. Seven days is Kafka's default retention:
+anything still in the topic can be replayed. The first version allowed one day,
+which would have refused a replay of the topic after a long outage. `stream_msg` keeps both times, the event
+and when it was applied, which also measures the pipeline's delay.
+
+**Alternatives considered.** One partition for everything (rejected: order for
+all, parallelism for none). Keying by something shared by the ring's accounts
+(rejected: the bank does not know a ring before detecting it). Ignoring it
+(rejected: the strict ring rule depends on the order of the hops).
+
+**Evidence.** After the change, three planted rings gave nine `mule_ring`
+alerts and no `possible_ring`. `stream_test.py` checks that a payment from an
+hour ago is booked at that hour, that one from eight days ago is refused, and
+that a malformed time and an impossible date (February 30) go to the
+dead-letter topic; each check fails when its code is broken on purpose.
+
+**Consequences and costs.** The ledger now trusts the sender's clock within
+the window. The ring sweep looks at the last 7 days, so a payment booked a few
+seconds in the past is still seen.

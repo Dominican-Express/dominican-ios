@@ -127,8 +127,8 @@ def render(slide, size, number):
     return img, warn
 
 
-def main(out):
-    prs = Presentation(HERE / "dominican-express.pptx")
+def main(out, deck="dominican-express.pptx"):
+    prs = Presentation(HERE / deck)
     size = (px(prs.slide_width), px(prs.slide_height))
     out.mkdir(parents=True, exist_ok=True)
     warnings = []
@@ -141,4 +141,6 @@ def main(out):
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]) if len(sys.argv) > 1 else HERE / "preview")
+    # preview.py [salida] [deck]: el deck de la 2.ª presentación es dominican-express-kafka.pptx
+    main(Path(sys.argv[1]) if len(sys.argv) > 1 else HERE / "preview",
+         sys.argv[2] if len(sys.argv) > 2 else "dominican-express.pptx")

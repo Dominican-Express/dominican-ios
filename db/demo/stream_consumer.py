@@ -22,9 +22,12 @@ escrito) va al topic `payments-dlq` con el motivo en una cabecera, se confirma
 y se sigue: sin eso, al arrancar otra vez Kafka lo devolvería y el consumidor
 se pararía en él para siempre, con toda la partición detrás.
 
---sweep S lanza el barrido de anillos (fn::detect_rings) cada S segundos. Es
-idempotente (INSERT IGNORE): repetirlo no duplica alertas. Los detectores en
-línea (ráfaga, viaje imposible) ya saltan dentro de cada pago.
+--sweep S lanza el barrido de anillos (fn::detect_rings) cada S segundos, en un
+hilo aparte con su propia conexión. Antes iba en el bucle de consumo y lo
+paraba: en el servidor, con 3.000 transferencias, cada barrido tardaba 1,4 s y
+se lanzaba cada 2 s, y el retraso medio de los pagos subió de 44 a 336 ms en
+cinco minutos. Es idempotente (INSERT IGNORE): repetirlo no duplica alertas.
+Los detectores en línea (ráfaga, viaje imposible) ya saltan dentro de cada pago.
 
 Grupo de consumidores `ledger`: si arrancas dos, Kafka les reparte las
 particiones. Como la clave es la cuenta de origen, los pagos de una misma
@@ -34,12 +37,13 @@ import argparse
 import json
 import os
 import sys
+import threading
 import time
 
-from confluent_kafka import Consumer, KafkaError, Producer
+from confluent_kafka import Consumer, KafkaError, KafkaException, Producer
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from stream_common import DLQ, KAFKA, PAYMENTS, Surreal, acc, money, parse  # noqa: E402
+from stream_common import DLQ, KAFKA, PAYMENTS, Surreal, acc, at_literal, money, parse  # noqa: E402
 
 
 def apply(db, mode, m, source):
@@ -52,8 +56,25 @@ def apply(db, mode, m, source):
         except RuntimeError as e:
             return "rejected", str(e)[:60], False
     r = db.last(f"RETURN fn::stream_apply({json.dumps(m['id'])}, {acc(m['from'])}, "
-                f"{acc(m['to'])}, {money(m['amount'])}, {json.dumps(m['kind'])}, {json.dumps(source)});")
+                f"{acc(m['to'])}, {money(m['amount'])}, {json.dumps(m['kind'])}, {json.dumps(source)}, "
+                f"{at_literal(m)});")
     return r["status"], r.get("reason"), r["duplicate"]
+
+
+def sweeper(every, log):
+    """El barrido de anillos, fuera del camino de los pagos: si tarda, el
+    consumidor sigue aplicando mensajes mientras tanto."""
+    db, rings = Surreal(), None
+    while True:
+        start = time.time()
+        try:
+            n = db.last("RETURN fn::detect_rings(5);")
+            if n != rings:
+                log(f"      ring sweep: {n} accounts in rings ({(time.time() - start) * 1000:.0f} ms)")
+                rings = n
+        except RuntimeError as e:          # el siguiente barrido lo vuelve a intentar
+            log(f"      ring sweep failed: {str(e)[:80]}")
+        time.sleep(max(0.0, every - (time.time() - start)))
 
 
 def main():
@@ -66,6 +87,11 @@ def main():
                     help="salir tras S segundos sin mensajes (0: no salir nunca)")
     ap.add_argument("--sweep", type=float, default=0)
     ap.add_argument("--quiet", action="store_true")
+    ap.add_argument("--commit-every", type=int, default=1,
+                    help="safe: confirmar el offset cada N mensajes (y al quedarse sin mensajes). "
+                         "Es seguro porque fn::stream_apply descarta las copias; si cae, Kafka "
+                         "repite como mucho N mensajes")
+    ap.add_argument("--stats", type=float, default=0, help="imprimir mensajes/s cada S segundos")
     a = ap.parse_args()
 
     db = Surreal()
@@ -83,24 +109,49 @@ def main():
     # (session.timeout.ms) antes de repartir: hasta entonces no llega nada y
     # no por eso el topic está vacío.
     assigned = []
-    c.subscribe([a.topic], on_assign=lambda _c, parts: assigned.append(time.time()))
+    # Antes de perder particiones en un reparto, confirmar lo ya aplicado: si
+    # no, el consumidor que las reciba repite esos mensajes (sin daño, pero
+    # sin necesidad).
+    c.subscribe([a.topic], on_assign=lambda _c, parts: assigned.append(time.time()),
+                on_revoke=lambda _c, parts: commit_all(revoking=True))
     dlq = Producer({"bootstrap.servers": KAFKA, "acks": "all", "enable.idempotence": True})
     log = (lambda *_: None) if a.quiet else (lambda s: print(s, flush=True))
     log(f"consuming {a.topic} as group {a.group} ({a.mode}); Ctrl-C to stop")
 
-    seen = rings = 0
-    idle_since = last_sweep = time.time()
+    seen = uncommitted = 0
+    idle_since = last_stats = time.time()
+    stats_seen = 0
+
+    def commit_all(revoking=False):
+        # Sin `message`: confirma la posición de todas las particiones
+        # asignadas, que es justo detrás del último mensaje ya aplicado.
+        nonlocal uncommitted
+        if not uncommitted:
+            return
+        try:
+            c.commit(asynchronous=False)
+        except KafkaException as e:
+            # Tras un reparto, las particiones nuevas pueden no tener nada que
+            # confirmar. Y si estamos perdiendo las particiones, que falle la
+            # confirmación solo significa que el siguiente repetirá algunos
+            # mensajes, y fn::stream_apply los descarta. Lo demás sí importa.
+            if e.args[0].code() != KafkaError._NO_OFFSET and not revoking:
+                raise
+            log(f"      offset commit skipped: {e.args[0].str()}")
+        finally:
+            uncommitted = 0
+
+    if a.sweep:
+        threading.Thread(target=sweeper, args=(a.sweep, log), daemon=True).start()
     try:
         while True:
             msg = c.poll(0.5)
             now = time.time()
-            if a.sweep and now - last_sweep >= a.sweep:
-                n = db.last("RETURN fn::detect_rings(5);")
-                last_sweep = now
-                if n != rings:
-                    log(f"      ring sweep: {n} accounts in rings")
-                    rings = n
+            if a.stats and now - last_stats >= a.stats:
+                print(f"      {(seen - stats_seen) / (now - last_stats):.0f} msg/s, {seen} in total", flush=True)
+                last_stats, stats_seen = now, seen
             if msg is None:
+                commit_all()
                 if a.until_idle and assigned and now - max(idle_since, assigned[-1]) >= a.until_idle:
                     break
                 continue
@@ -136,7 +187,12 @@ def main():
             if a.mode != "commit-first":
                 if seen == a.crash_after:
                     os._exit(3)          # pagado y sin confirmar: vuelve a llegar
-                c.commit(message=msg, asynchronous=False)
+                if a.commit_every <= 1:
+                    c.commit(message=msg, asynchronous=False)
+                else:
+                    uncommitted += 1
+                    if uncommitted >= a.commit_every:
+                        commit_all()
 
             what = "duplicate, not charged again" if dup else status + (f" ({reason})" if reason else "")
             log(f"p{msg.partition()}@{msg.offset():<4} {m['id']:>16}  {m['from']:>5} -> {m['to']:<5} "
@@ -144,7 +200,10 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
-        c.close()
+        try:
+            commit_all()
+        finally:
+            c.close()
     log(f"stopped after {seen} messages")
 
 

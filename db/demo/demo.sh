@@ -29,13 +29,19 @@
 #   ./db/demo/demo.sh cluster-down     # lo para todo y borra los datos del clúster
 #
 #   ./db/demo/demo.sh kafka-up         # broker de Kafka local, topics payments y fraud-alerts
-#   ./db/demo/demo.sh stream-reset     # base `stream` limpia y topics vacíos (STREAMING.md)
+#   ./db/demo/demo.sh stream-reset     # base `stream` limpia, 2.000 clientes, topics vacíos (STREAMING.md)
 #   ./db/demo/demo.sh stream-consume   # terminal 1: consumidor de pagos → SurrealDB
 #   ./db/demo/demo.sh stream-bridge    # terminal 2: alertas de SurrealDB → Kafka
 #   ./db/demo/demo.sh stream-alerts    # terminal 3: panel que lee las alertas de Kafka
-#   ./db/demo/demo.sh stream-produce   # terminal 4: los pagos del guion
+#   ./db/demo/demo.sh stream-live      # terminal 4: pagos continuos, con un anillo cada 30 s
+#   ./db/demo/demo.sh stream-produce   # terminal 4, alternativa: el guion fijo de 15 pagos
+#   ./db/demo/demo.sh stream-queries   # consultas de comprobación en SurrealDB
+#   ./db/demo/demo.sh stream-bench     # tasa de ingesta y retraso (~5 min)
 #   ./db/demo/demo.sh stream-test      # mata el consumidor a mitad: sin duplicados ni pérdidas
 #   ./db/demo/demo.sh kafka-down       # para Kafka y borra los mensajes
+#   ./db/demo/demo.sh tunnel <host>    # usa el Kafka y el SurrealDB de db/docker-compose.yml en <host>
+#
+#   CUSTOMERS, RATE y FRAUD_EVERY cambian la población y el ritmo de stream-reset y stream-live.
 #
 # El servidor arranca CON versionado (máquina del tiempo, 09_time_travel): cada
 # estado anterior se guarda 30 días. SURREAL_DB elige la base de attack/coverup.
@@ -268,21 +274,8 @@ case "$1" in
     # Base y topics nuevos: un mensaje que se quedó en el topic de una prueba
     # anterior se volvería a aplicar al arrancar el consumidor.
     kt --list > /dev/null 2>&1 || { echo "kafka is not running: ./db/demo/demo.sh kafka-up"; exit 1; }
-    curl -s -X POST "$URL/sql" -u root:root -H "surreal-ns: dx" \
-         --data-binary "REMOVE DATABASE IF EXISTS stream;" > /dev/null
-    SURREAL_URL=$URL SURREAL_DB=stream ./apply.sh > /dev/null
-    SURREAL_URL=$URL SURREAL_DB=stream ./surql.sh 01_seed.surql > /dev/null
-    for t in payments fraud-alerts payments-dlq; do
-      kt --delete --if-exists --topic $t > /dev/null 2>&1 || true
-    done
-    # El borrado de un topic termina después de que responda el comando: si
-    # se crea antes, --if-not-exists no hace nada y el topic desaparece luego.
-    for i in {1..30}; do
-      kt --list 2> /dev/null | grep -qxE 'payments|fraud-alerts|payments-dlq' || break
-      sleep 0.5
-    done
-    topics
-    echo "stream: 5 customers, empty topics"
+    SURREAL_URL=$URL SURREAL_DB=stream exec uv run -q --with confluent-kafka \
+      python3 stream_init.py --reset --customers ${CUSTOMERS:-2000}
     ;;
   stream-consume)
     SURREAL_URL=$URL exec uv run -q --with confluent-kafka python3 stream_consumer.py --sweep 2
@@ -296,6 +289,28 @@ case "$1" in
     ;;
   stream-produce)
     exec uv run -q --with confluent-kafka python3 stream_producer.py demo
+    ;;
+  stream-live)
+    exec uv run -q --with confluent-kafka python3 stream_producer.py live \
+      --customers ${CUSTOMERS:-2000} --rate ${RATE:-10} --fraud-every ${FRAUD_EVERY:-30}
+    ;;
+  stream-queries)
+    SURREAL_URL=$URL SURREAL_DB=stream exec uv run -q --with confluent-kafka python3 stream_queries.py
+    ;;
+  stream-bench)
+    SURREAL_URL=$URL SURREAL_DB=stream exec uv run -q --with confluent-kafka \
+      python3 stream_bench.py --customers ${CUSTOMERS:-2000}
+    ;;
+  tunnel)
+    # El compose publica Kafka y SurrealDB solo en 127.0.0.1 del servidor: se
+    # llega por SSH. Con el túnel abierto, todo lo de este script (stream-alerts,
+    # stream-queries, Surrealist en ws://127.0.0.1:8099) habla con el servidor.
+    HOST=${2:?usage: ./db/demo/demo.sh tunnel <ssh-host>}
+    for port in 9092 8099; do
+      nc -z 127.0.0.1 $port 2>/dev/null && { echo "port $port is busy here: stop the local kafka/surreal first"; exit 1; }
+    done
+    echo "tunnel to $HOST: kafka on 127.0.0.1:9092, surrealdb on 127.0.0.1:8099; Ctrl-C to close"
+    exec ssh -N -o ExitOnForwardFailure=yes -L 9092:127.0.0.1:9092 -L 8099:127.0.0.1:8099 "$HOST"
     ;;
   stream-test)
     exec ./stream_test.sh
