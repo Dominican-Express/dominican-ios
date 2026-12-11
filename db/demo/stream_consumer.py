@@ -64,10 +64,12 @@ def apply(db, mode, m, source):
 def sweeper(every, log):
     """El barrido de anillos, fuera del camino de los pagos: si tarda, el
     consumidor sigue aplicando mensajes mientras tanto."""
-    db, rings = Surreal(), None
+    db, rings = None, None
     while True:
         start = time.time()
         try:
+            if db is None:
+                db = Surreal()
             n = db.last("RETURN fn::detect_rings(5);")
             took = time.time() - start
             if n != rings or took > every:
@@ -82,10 +84,12 @@ def sweeper(every, log):
             # hilo en silencio mientras los pagos seguían (prueba de carga,
             # 2026-12-11). La conexión puede quedar a medias: se abre otra.
             log(f"      ring sweep failed after {time.time() - start:.0f} s: {type(e).__name__} {str(e)[:80]}")
-            try:
-                db = Surreal()
-            except Exception as e2:        # noqa: BLE001
-                log(f"      ring sweep: reconnect failed: {str(e2)[:80]}")
+            # Conexión nueva en el siguiente intento, y una pausa: si el
+            # servidor sigue con la consulta abandonada, relanzarla al momento
+            # las apilaría.
+            db = None
+            time.sleep(max(every, 30))
+            continue
         time.sleep(max(0.0, every - (time.time() - start)))
 
 

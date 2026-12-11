@@ -1,0 +1,46 @@
+Outputs of commands run during the stress test on 2026-12-11, copied verbatim from
+the session (they were printed, not written to a file at the time).
+
+== docker inspect, before the restart (12:25 UTC)
+dxstress-surrealdb-1: status=running oom=false restarts=0 health=unhealthy
+dxstress-consumer-1/2/3: status=running restarts=31 (each)
+
+== docker restart -t 30 dxstress-surrealdb-1 at 12:26:45 UTC
+healthy after 36 s
+
+== first stop, 12:27 UTC: Kafka group `ledger`
+kafka committed=102288 log_end=400340 lag=298052
+partition 0 committed 34205 / partition 1 committed 34025 / partition 2 committed 34058
+stream_msg total = 102289; stream_msg done = 102289; stream_msg rejected = 0
+reconcile mismatches = 2 (20.6 s)
+money in customer accounts = 100059625.60
+partition 0: stream_msg 34204, missing below committed 1 [23908], applied at/after committed []
+partition 1: stream_msg 34026, missing below committed 0, applied at/after committed [34025]
+partition 2: stream_msg 34059, missing below committed 0, applied at/after committed [34058]
+txn transfer+bizum 102289; transfer edges 102289; entries 304588
+
+== fn::reconcile() at the first stop
+account:c13685 balance 1752.27 ledger 1792.54
+account:c25860 balance 2146.43 ledger 2106.16
+
+== the lost message, read back from the topic `payments`
+Partition:0 Offset:23908 c13685 {"id": "1796989542-0071284", "from": "c13685", "to": "c25860", "amount": "40.27", "kind": "transfer", "at": "2026-12-11T11:49:39.440906Z"}
+
+== records of c13685 (stream_msg from c13685, applied time `at`)
+1796989542-0020884  73.66  payments/0@6967   applied 11:47:12.99  done
+1796989542-0044891  66.08  payments/0@15064  applied 11:49:06.39  done
+1796989542-0088667  67.72  payments/0@29711  applied 11:52:36.36  done
+(no stream_msg, txn, entry or transfer for 1796989542-0071284)
+entries of c13685: 2000, -73.66, -66.08, -67.72  -> 1792.54
+
+== records of c25860 (stream_msg to c25860, applied time `at`)
+1796989542-0025884  54.80  payments/1@8610   applied 11:47:36.12  done
+1796989542-0084201  36.01  payments/1@28098  applied 11:52:09.19  done
+1796989542-0096279  15.35  payments/2@31888  applied 11:53:13.25  done
+entries of c25860: 2000, 54.8, 36.01, 15.35  -> 2106.16
+
+== init, first run (its container log was replaced when init ran again at 14:40)
+population: 50000 customers with 2000.00 EUR each (712.9 s)
+topics payments, fraud-alerts, payments-dlq ready, 3 partitions each
+(The second run at 14:40, when the stack was resumed, left the database as it was:
+ see init.log, "already loaded, kept as it is".)

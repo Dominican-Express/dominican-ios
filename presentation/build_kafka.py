@@ -288,7 +288,9 @@ partitions are the unit of parallelism, but the three share one database. The de
 the moment a payment happens to the moment it is in the ledger stays in tens of
 milliseconds while the consumer keeps up; at 100 per second a queue starts to form and the
 95th percentile jumps to 377 milliseconds. The limit is one SurrealDB transaction per
-payment, with the double entry, the graph edge and the fraud events inside it.""")
+payment, with the double entry, the graph edge and the fraud events inside it. One fix
+mattered more than any other: signing in once with a token instead of sending the password
+on every request took a payment from 15 to 4.7 milliseconds.""")
     picture(s, g["ingestion"], y=int(TOP - I(0.2)), max_h=I(2.9))
     grid(s, MARGIN + I(1.3), TOP + I(2.85), [I(2.4), I(2.4), I(2.4), I(2.4)], I(0.48), [
         ["Rate", "p50 delay", "p95 delay", "messages"],
@@ -297,23 +299,31 @@ payment, with the double entry, the graph edge and the fraud events inside it.""
         ["100 msg/s", "11 ms", "377 ms", "2,000"],
     ], size=17, first_col_bold=False)
 
-    # ------------------------------------------------------------------ Javier, 45 s
-    s = frame(prs, next(num), "Where the time goes", "One transaction per payment, and its CPU", notes="""
-JAVIER. Where the time goes. At first each payment took 15 milliseconds, and a plain
-RETURN 1 took 10.7. With a user and password on every request, SurrealDB checks the root
-password with argon2 each time, which is slow on purpose. Signing in once and sending the
-token: 0.12 milliseconds per request, and a payment went down to 4.7, three times the
-throughput. Committing the offset every 100 messages instead of every one changed nothing
-measurable. And the same code on our home server, a 2019 laptop CPU, in Docker, gives 23
-milliseconds per payment and 35 per second: the database's CPU sets the rate, not Kafka
-and not the disk.""")
-    grid(s, MARGIN + I(0.3), TOP + I(0.3), [I(6.4), I(2.7), I(2.7)], I(0.85), [
-        ["Measured", "Before", "After"],
-        ["Request with user and password, then token", "10.7 ms", "0.12 ms"],
-        ["One payment, consumer side", "15 ms", "4.7 ms"],
-        ["Offset commit every message, every 100", "180/s", "no gain"],
-        ["Same code: M3 native, 2019 server in Docker", "4.7 ms", "23 ms"],
-    ], size=20, first_col_bold=False, highlight_row=2)
+    # ------------------------------------------------------------------ Javier, 70 s
+    s = frame(prs, next(num), "Where it breaks: 400,000 payments",
+              "50,000 customers, 300 msg/s into Kafka, home server", notes="""
+JAVIER. Then we tried to break it: 50,000 customers and 300 payments per second into
+Kafka for 22 minutes on our home server, 400,000 payments. The first thing to break was
+the engine. At about 100,000 payments SurrealDB 3.2.4 stopped answering, right after
+rotating its write-ahead log, and never came back by itself; it matches a known deadlock
+in its storage engine, fixed in SurrealDB 4. Restarting it meant killing it, and that lost
+one payment the database had already acknowledged, another known bug. Our reconcile check
+caught it, because the balances still carried the amount. Kafka, meanwhile, held all
+300,000 waiting messages, so the pipeline itself lost nothing. The test also broke our own
+design: the ring sweep costs 0.29 milliseconds per transfer of the week and passes a minute
+at about 205,000; the burst detector went blind while the queue lagged, which we fixed; and
+reconcile takes 72 seconds.""")
+    grid(s, MARGIN + I(0.3), TOP + I(0.15), [I(3.8), I(8.0)], I(0.68), [
+        ["What broke", "What happened"],
+        ["SurrealDB 3.2.4 engine", "hung at ~100,000 payments after a WAL rotation: matches a known bug"],
+        ["The forced restart", "lost one acknowledged payment (known bug); reconcile caught it"],
+        ["Kafka", "held 300,269 waiting messages: the pipeline lost nothing"],
+        ["Ring sweep (our design)", "0.29 ms per transfer of the week: past 60 s at ~205,000"],
+        ["Burst detector (our bug)", "blind while the queue lagged: 12 of 44 bursts; fixed"],
+        ["fn::reconcile()", "72 s on 900,688 entries: a nightly job, not a live check"],
+    ], size=17, first_col_bold=False, highlight_row=2)
+    text(s, MARGIN + I(0.3), TOP + I(5.0), I(11.8), I(0.45),
+         "db/stress/STRESS.md: every number, with its log", size=17, color=MUTED, font=MONO)
 
     # ------------------------------------------------------------------ Javier, 45 s
     s = frame(prs, next(num), "Kafka with SurrealDB", "What the pair does well, what it does not", notes="""

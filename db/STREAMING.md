@@ -737,6 +737,13 @@ What the numbers say:
   payments per second per consumer on an M3 (native) and 35 on a 2019 laptop
   CPU (Docker). Sizing this for production means sizing the SurrealDB nodes, not Kafka.
 
+**Under load.** We pushed 400,000 payments over 50,000 customers through this
+pipeline on the home server, to find where it breaks:
+[stress/STRESS.md](stress/STRESS.md). Kafka kept every message while
+SurrealDB 3.2.4 was hung (matching a known storage-engine bug), and the measured limits are the ring
+sweep (linear in the week's transfers), the payer's history in each payment,
+and `fn::reconcile()` at 72 s on 900,688 entries.
+
 **Scalability.** More throughput means more partitions and more consumers in the
 group `ledger`, up to one consumer per partition, and more SurrealDB nodes
 behind them: the compute nodes are stateless over TiKV ([CLUSTER.md](CLUSTER.md)),

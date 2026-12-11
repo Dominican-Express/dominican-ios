@@ -48,6 +48,7 @@ past inside the language.
 | Distribution | Live queries do not cross nodes (Enterprise feature); versioning is SurrealKV only, so not on TiKV | 3-TiKV cluster: live query got 0 of 5 changes made on the other node; time travel suite fails ([CLUSTER.md](CLUSTER.md)) |
 | Datetime in indexes | An index orders datetimes like their ISO text: inside one second, `10:00:00Z` sorts after `10:00:00.5Z`, so `at < 10:00:00.4Z` misses it and `at >= 10:00:01Z` misses `10:00:01.2Z`. Correct without an index; same on memory and SurrealKV (3.2.4). Rarely bites real data (`time::now()` has a fraction), but whole-second bounds such as `time::group(.., 'month')` and literal test dates do | 6-line repro in DECISIONS.md, 23 |
 | Planner | `WHERE field = $var.field` ignores the index: 72 ms against 1.2 ms per transfer | `EXPLAIN`, `write_bench.py` |
+| Engine under load | SurrealDB 3.2.4 (SurrealKV 0.21.2) stopped answering after a WAL rotation at about 100,000 streamed payments; the forced restart lost one acknowledged transaction | [stress/STRESS.md](stress/STRESS.md), sections 1 and 2; matches surrealkv#437 and #428 |
 | Hidden complexity | `.map` calling a function that queries grows quadratically: 5,000 items 2.8 s, 20,000 items 49 s; the IBM ring sweep took 54 s, 1.0 s with `SELECT VALUE` | README.es.md traps table |
 | Silent failures | `RETURN` inside `FOR` exits on the first iteration; `LET` inside `FOR` does not update the outer variable; a function's privileged `UPDATE` silently does nothing and still returns success | README.es.md traps table |
 | HTTP semantics | A write conflict comes back as HTTP 400; malformed JSON in an endpoint gives 500 (no try/catch) | `payments_test.py`, README.es.md |
@@ -58,9 +59,19 @@ Almost none of these show up when reading the code; we found each one by
 running, measuring or deliberately breaking something. Several fail silently,
 which is the most dangerous kind of failure in a bank.
 
-What we could not prove: scalability beyond 3,000 customers and about 100,000
-operations, behaviour on a disk server under heavy load, and a cluster on
-separate machines. Our cluster ran on one laptop ([CLUSTER.md](CLUSTER.md)):
+Under load ([stress/STRESS.md](stress/STRESS.md)): 400,000 payments through
+Kafka over 50,000 customers on a disk server. SurrealDB 3.2.4 hung at about
+100,000 payments, right after a write-ahead-log rotation, which matches a known
+SurrealKV lock-order deadlock fixed in SurrealKV 1.0 (SurrealDB 4.0). Restarting
+it meant killing it, and that lost one acknowledged payment, which matches
+another known SurrealKV bug; `fn::reconcile()` caught it because later payments
+had carried its amount into the balances. Kafka lost nothing. The
+same test showed three limits of our own design: the ring sweep is linear in
+the week's transfers (0.29 ms each, past 60 s at about 205,000), a payment
+sums its payer's whole history, and the burst detector went blind with a
+lagging consumer (fixed).
+
+What we could not prove: a cluster on separate machines. Our cluster ran on one laptop ([CLUSTER.md](CLUSTER.md)):
 it shows replication and failover, not throughput or network partitions. The 100 % detection on our own
 bank only shows the implementation is correct, because we planted the fraud
 with the same rules.

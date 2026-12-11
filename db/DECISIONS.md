@@ -683,3 +683,11 @@ dead-letter topic; each check fails when its code is broken on purpose.
 **Consequences and costs.** The ledger now trusts the sender's clock within
 the window. The ring sweep looks at the last 7 days, so a payment booked a few
 seconds in the past is still seen.
+
+**A consequence found under load (2026-12-11).** Every detector that compares
+a booked time with `time::now()` goes blind when the consumers lag. In the
+stress test the burst detector counted debits with `at > time::now() - 5m`;
+with the queue more than 5 minutes behind, it caught 12 of 44 planted bursts.
+It now counts the 5 minutes before the entry's own time, which for an app
+payment is the present ([stress/STRESS.md](stress/STRESS.md), section 6;
+`stream_test.py` checks a burst that arrives 10 minutes late).

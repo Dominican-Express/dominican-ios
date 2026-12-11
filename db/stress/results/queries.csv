@@ -1,0 +1,14 @@
+query,seconds,rows
+"1. What came in through Kafka, minute by minute, and how late",0.957,4
+"2. Why payments were refused",0.824,0
+"3. Alerts raised by the stream, by kind",0.003,1
+"4. Accounts frozen by a ring alert (the latest 10)",0.198,0
+"5. The money path of the latest ring: three transfers over the graph",,"error: Method 'map' cannot be called on value of type 'none'"
+"6. The ledger still balances",76.690,1
+"reconcile alone",72.225,2
+"count stream_msg done",3.085,400339
+"count entries",5.617,900688
+"explain stream_msg by status",0,"{'attributes': {'projections': 'id'}, 'children': [{'attributes': {'direction': 'Forward', 'pre_decode_filter': 'yes', 'predicate': 'status = 'rejected'', 'table': 'stream_msg'}, 'context': 'Db', 'operator': 'TableScan'}], 'context': 'Db', 'operator': 'SelectProject'}"
+"explain account frozen",0,"{'attributes': {'projections': 'id'}, 'children': [{'attributes': {'direction': 'Forward', 'pre_decode_filter': 'yes', 'predicate': 'frozen_at != NONE', 'table': 'account'}, 'context': 'Db', 'operator': 'TableScan'}], 'context': 'Db', 'operator': 'SelectProject'}"
+"explain velocity dedupe",0,"{'attributes': {'projections': 'id'}, 'children': [{'attributes': {'predicate': 'kind = 'velocity' AND account = account:c00001'}, 'children': [{'attributes': {'access': '>d'2026-12-11T15:05:20.855494450Z'', 'direction': 'Forward', 'index': 'alert_by_at'}, 'context': 'Db', 'operator': 'IndexScan'}],"
+"explain entries of one account",0,"{'attributes': {'expr': 'amount'}, 'children': [{'attributes': {'access': '[account:c00001]', 'direction': 'Forward', 'index': 'entry_by_account'}, 'context': 'Db', 'operator': 'IndexScan'}], 'context': 'Db', 'expressions': [{'role': 'expr', 'sql': 'amount'}], 'operator': 'ProjectValue'}"

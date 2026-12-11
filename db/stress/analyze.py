@@ -29,17 +29,27 @@ def ts(s):
 
 
 def consumers():
-    """Total aplicado por los tres consumidores a lo largo del tiempo."""
+    """Total aplicado por los tres consumidores a lo largo del tiempo. El
+    contador «in total» de cada consumidor vuelve a cero cuando el proceso se
+    reinicia (31 veces durante el cuelgue de SurrealDB): se acumula por tramos."""
     pat = re.compile(r"^\S*?(consumer-\d+)\s*\|\s*(\S+)\s+(\d+) msg/s, (\d+) in total")
-    last, points = {}, []
-    for line in (R / "consumers.log").read_text().splitlines():
+    lines = []
+    for name in ("consumers.log", "consumers2.log"):
+        f = R / name
+        if f.exists():
+            lines += f.read_text().splitlines()
+    events = []
+    for line in lines:
         m = pat.match(line)
-        if not m:
-            continue
-        name, t, total = m.group(1), m.group(2), int(m.group(4))
+        if m:
+            events.append((ts(m.group(2)), m.group(1), int(m.group(4))))
+    events.sort()
+    base, last, points = defaultdict(int), {}, []
+    for t, name, total in events:
+        if name in last and total < last[name]:
+            base[name] += last[name]
         last[name] = total
-        points.append((ts(t), sum(last.values())))
-    points.sort()
+        points.append((t, sum(base[k] + last[k] for k in last)))
     return points
 
 
@@ -60,7 +70,11 @@ def per_minute(points):
 
 
 def load():
-    rows = list(csv.DictReader((R / "load.csv").open()))
+    rows = []
+    for name in ("load.csv", "load2.csv"):
+        f = R / name
+        if f.exists():
+            rows += list(csv.DictReader(f.open()))
     return rows
 
 
