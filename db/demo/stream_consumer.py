@@ -64,16 +64,32 @@ def apply(db, mode, m, source):
 def sweeper(every, log):
     """El barrido de anillos, fuera del camino de los pagos: si tarda, el
     consumidor sigue aplicando mensajes mientras tanto."""
-    db, rings = Surreal(), None
+    db, rings = None, None
     while True:
         start = time.time()
         try:
+            if db is None:
+                db = Surreal()
             n = db.last("RETURN fn::detect_rings(5);")
-            if n != rings:
-                log(f"      ring sweep: {n} accounts in rings ({(time.time() - start) * 1000:.0f} ms)")
+            took = time.time() - start
+            if n != rings or took > every:
+                # Un barrido más largo que su periodo es el primer aviso de que
+                # la ventana tiene demasiadas transferencias (db/stress/STRESS.md).
+                log(f"      ring sweep: {n} accounts in rings ({took * 1000:.0f} ms"
+                    f"{', longer than its period' if took > every else ''})")
                 rings = n
-        except RuntimeError as e:          # el siguiente barrido lo vuelve a intentar
-            log(f"      ring sweep failed: {str(e)[:80]}")
+        except Exception as e:             # noqa: BLE001
+            # Cualquier error, no solo los de SurrealDB: un barrido de más de
+            # 60 s da TimeoutError, que no es RuntimeError, y antes mataba este
+            # hilo en silencio mientras los pagos seguían (prueba de carga,
+            # 2026-12-11). La conexión puede quedar a medias: se abre otra.
+            log(f"      ring sweep failed after {time.time() - start:.0f} s: {type(e).__name__} {str(e)[:80]}")
+            # Conexión nueva en el siguiente intento, y una pausa: si el
+            # servidor sigue con la consulta abandonada, relanzarla al momento
+            # las apilaría.
+            db = None
+            time.sleep(max(every, 30))
+            continue
         time.sleep(max(0.0, every - (time.time() - start)))
 
 

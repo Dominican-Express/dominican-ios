@@ -1,0 +1,67 @@
+== sweep start 15:02:43
+ Container dxstress-queries-run-cbed51f133fb Creating 
+ Container dxstress-queries-run-cbed51f133fb Created 
+transfers 400339, from 2026-12-11T11:45:42.061070Z to 2026-12-11T12:07:55.059830Z
+      1299 transfers:     0.38 s, 0 ring paths
+      1299 transfers:     0.38 s, 0 ring paths
+      1299 transfers:     0.39 s, 0 ring paths
+      3297 transfers:     0.90 s, 0 ring paths
+      3297 transfers:     0.97 s, 0 ring paths
+      3297 transfers:     0.85 s, 0 ring paths
+     10298 transfers:     3.25 s, 1 ring paths
+     10298 transfers:     2.75 s, 1 ring paths
+     10298 transfers:     3.21 s, 1 ring paths
+     30297 transfers:     8.54 s, 3 ring paths
+     30297 transfers:     8.55 s, 3 ring paths
+     30297 transfers:     9.08 s, 3 ring paths
+    100299 transfers:    28.95 s, 11 ring paths
+    200299 transfers:    58.64 s, 22 ring paths
+    400339 transfers:   114.23 s, 44 ring paths
+== sweep end 15:07:24 exit 0
+== queries start 15:07:24
+ Container dxstress-queries-run-92231cdbebe4 Creating 
+ Container dxstress-queries-run-92231cdbebe4 Created 
+      0.96 s  1. What came in through Kafka, minute by minute, and how late
+      0.82 s  2. Why payments were refused
+      0.00 s  3. Alerts raised by the stream, by kind
+      0.20 s  4. Accounts frozen by a ring alert (the latest 10)
+  error     5. The money path of the latest ring: three transfers over the graph: Method 'map' cannot be called on value of type 'none'
+     76.69 s  6. The ledger still balances
+     72.23 s  reconcile alone = 2
+      3.09 s  count stream_msg done = 400339
+      5.62 s  count entries = 900688
+  explain stream_msg by status: {'attributes': {'projections': 'id'}, 'children': [{'attributes': {'direction': 'Forward', 'pre_decode_filter': 'yes', 'predicate': 'status = 'rejected'', 'table': 'stream_msg'}, 'context': 'Db', 'operator': 'TableScan'}], 'context': 'Db', 'operator': 'SelectProject'}
+  explain account frozen: {'attributes': {'projections': 'id'}, 'children': [{'attributes': {'direction': 'Forward', 'pre_decode_filter': 'yes', 'predicate': 'frozen_at != NONE', 'table': 'account'}, 'context': 'Db', 'operator': 'TableScan'}], 'context': 'Db', 'operator': 'SelectProject'}
+  explain velocity dedupe: {'attributes': {'projections': 'id'}, 'children': [{'attributes': {'predicate': 'kind = 'velocity' AND account = account:c00001'}, 'children': [{'attributes': {'access': '>d'2026-12-11T15:05:20.855494450Z'', 'direction': 'Forward', 'index': 'alert_by_at'}, 'context': 'Db', 'operator': 'IndexScan'}],
+  explain entries of one account: {'attributes': {'expr': 'amount'}, 'children': [{'attributes': {'access': '[account:c00001]', 'direction': 'Forward', 'index': 'entry_by_account'}, 'context': 'Db', 'operator': 'IndexScan'}], 'context': 'Db', 'expressions': [{'role': 'expr', 'sql': 'amount'}], 'operator': 'ProjectValue'}
+== queries end 15:10:21 exit 0
+== history start 15:10:21
+ Container dxstress-queries-run-9feaac9ac740 Creating 
+ Container dxstress-queries-run-9feaac9ac740 Created 
+      1 entries: payment 6.4 ms (median of 20), balance alone 1.9 ms
+  filled 500 payments in 4.6 s (9.1 ms each) at 21 entries
+  filled 479 payments in 10.6 s (22.1 ms each) at 521 entries
+   1000 entries: payment 44.4 ms (median of 20), balance alone 7.5 ms
+  filled 500 payments in 19.8 s (39.7 ms each) at 1020 entries
+  filled 480 payments in 26.7 s (55.6 ms each) at 1520 entries
+   2000 entries: payment 77.5 ms (median of 20), balance alone 19.8 ms
+  filled 500 payments in 35.8 s (71.7 ms each) at 2020 entries
+  filled 500 payments in 43.9 s (87.8 ms each) at 2520 entries
+  filled 500 payments in 51.9 s (103.8 ms each) at 3020 entries
+  filled 500 payments in 60.9 s (121.8 ms each) at 3520 entries
+  filled 500 payments in 64.2 s (128.5 ms each) at 4020 entries
+  filled 480 payments in 50.7 s (105.6 ms each) at 4520 entries
+   5000 entries: payment 117.6 ms (median of 20), balance alone 22.6 ms
+  filled 500 payments in 49.4 s (98.8 ms each) at 5020 entries
+  filled 500 payments in 50.1 s (100.2 ms each) at 5520 entries
+  filled 500 payments in 52.1 s (104.1 ms each) at 6020 entries
+  filled 500 payments in 54.1 s (108.3 ms each) at 6520 entries
+  filled 500 payments in 55.9 s (111.9 ms each) at 7020 entries
+  filled 500 payments in 56.2 s (112.4 ms each) at 7520 entries
+  filled 500 payments in 57.5 s (114.9 ms each) at 8020 entries
+  filled 500 payments in 57.3 s (114.5 ms each) at 8520 entries
+  filled 500 payments in 57.8 s (115.6 ms each) at 9020 entries
+  filled 480 payments in 56.1 s (117.0 ms each) at 9520 entries
+  10000 entries: payment 137.1 ms (median of 20), balance alone 63.3 ms
+== history end 15:25:46 exit 0
+ALLDONE

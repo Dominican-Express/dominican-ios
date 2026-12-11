@@ -24,9 +24,17 @@ WHEN $event = "CREATE" AND $after.amount < 0dec
     -- CAMPO de una variable hace que SurrealDB 3.2 ignore el índice y recorra
     -- la tabla entera (EXPLAIN: TableScan). Ver db/README.es.md, «Volumen».
     LET $acc = $after.account;
+    -- La ventana es la de la HORA DEL APUNTE, no la de ahora: un pago que
+    -- llega por Kafka se apunta a la hora del evento (decisión 24). Con
+    -- `time::now()`, en cuanto la cola iba más de 5 minutos atrasada ningún
+    -- cargo caía en la ventana y la ráfaga pasaba sin alerta: en la prueba de
+    -- carga se perdieron 32 de 44 (db/stress/STRESS.md). En la app, `at` es
+    -- ahora mismo y no cambia nada.
+    LET $to = $after.at;
+    LET $from = $to - 5m;
     LET $n = count(SELECT id FROM entry
                    WHERE account = $acc AND amount < 0dec
-                     AND at > time::now() - 5m);
+                     AND at > $from AND at <= $to);
     LET $ya = count(SELECT id FROM fraud_alert
                     WHERE kind = 'velocity' AND account = $acc
                       AND at > time::now() - 5m);

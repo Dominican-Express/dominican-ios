@@ -1,0 +1,53 @@
+# Prueba de carga: se pone encima de db/docker-compose.yml.
+#
+#   cd db
+#   docker compose -p dxstress -f docker-compose.yml -f stress/docker-compose.stress.yml up -d --build \
+#       --scale consumer=3
+#
+# Proyecto propio (`-p dxstress`) para no tocar la demo. Lo que cambia:
+# - Límites de memoria, con memswap_limit igual al límite: si algo se dispara,
+#   el núcleo mata NUESTRO contenedor, no los demás servicios de la máquina.
+# - Consumidores sin barrido de anillos (--sweep 0) y sin una línea por pago
+#   (--quiet; las estadísticas de --stats se siguen imprimiendo): se mide la
+#   capacidad frente al tamaño de la base. El barrido se mide aparte
+#   (stress/sweep_curve.py).
+# - Productor con duración fija y sin reinicio: deja de producir solo.
+#   STRESS_RATE x STRESS_SECONDS es el número de pagos.
+
+services:
+  kafka:
+    mem_limit: 1g
+    memswap_limit: 1g
+
+  surrealdb:
+    mem_limit: 2g
+    memswap_limit: 2g
+
+  init:
+    mem_limit: 512m
+    memswap_limit: 512m
+
+  consumer:
+    command: python3 stream_consumer.py --sweep 0 --stats 10 --quiet
+    mem_limit: 256m
+    memswap_limit: 256m
+
+  bridge:
+    mem_limit: 256m
+    memswap_limit: 256m
+
+  dashboard:
+    mem_limit: 256m
+    memswap_limit: 256m
+
+  producer:
+    command: >-
+      python3 stream_producer.py live --customers ${CUSTOMERS:-50000}
+      --rate ${STRESS_RATE:-300} --duration ${STRESS_SECONDS:-1333} --fraud-every 30
+    restart: "no"
+    mem_limit: 256m
+    memswap_limit: 256m
+
+  queries:
+    volumes:
+      - ./stress:/app/db/stress

@@ -1,0 +1,10 @@
+partition 0: committed 134180, stream_msg 134179, missing 1 [23908], beyond committed []
+partition 1: committed 133505, stream_msg 133505, missing 0 [], beyond committed []
+partition 2: committed 132655, stream_msg 132655, missing 0 [], beyond committed []
+stream_msg by status = [{'n': 400339, 'reason': None, 'status': 'done'}] (2.8 s)
+txn transfer+bizum = 400339 (2.5 s)
+transfer edges = 400339 (2.7 s)
+entries = 900688 (5.9 s)
+alerts by kind = [{'kind': 'velocity', 'n': 109}] (0.0 s)
+money in customer accounts = 100059625.60 (0.3 s)
+reconcile = [{'balance': '1270.31', 'id': 'account:c13685', 'ledger': '1310.58'}, {'balance': '2826.53', 'id': 'account:c25860', 'ledger': '2786.26'}] (72.7 s)

@@ -1,0 +1,2 @@
+false-positive accounts 97 with >=5 debits inside 5 min of event time: 97
+gaps between debits of those accounts: under 76 s: 304 of 1625 ; median 80.93325

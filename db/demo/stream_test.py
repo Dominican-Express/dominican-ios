@@ -134,7 +134,7 @@ def concurrent_copies():
     print(f"copias a la vez cobradas {paid} vez de 8 llamadas; id reutilizado con otro importe: "
           f"{reused['reason']}, solo con otro tipo: {kind_only['reason']}; tipo `card` desde fuera: "
           f"{card['reason']}  {'ok' if ok else 'FALLO'}")
-    return ok and event_time_checks(db)
+    return ok and event_time_checks(db) and late_burst_check(db)
 
 
 def event_time_checks(db):
@@ -159,6 +159,28 @@ def event_time_checks(db):
           and bad_at == "bad_at/bad_at")
     print(f"hora del evento: apuntado a la hora del mensaje {'sí' if same else f'NO ({at})'}; "
           f"de hace 8 días: {old['reason']}; mal escrita y 30 de febrero: {bad_at}  {'ok' if ok else 'FALLO'}")
+    return ok
+
+
+
+def late_burst_check(db):
+    """Una ráfaga que llega con retraso sigue siendo una ráfaga. Cinco cargos de
+    marta con hora de evento de hace 10 minutos, como los que aplica un
+    consumidor que va con cola: el detector de velocidad tiene que contarlos en
+    la ventana de su hora de evento, no en la de ahora (prueba de carga,
+    db/stress/STRESS.md: con la cola atrasada se perdieron 32 de 44 ráfagas)."""
+    base = datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(minutes=10)
+    for i in range(5):
+        when = event_time(base + datetime.timedelta(seconds=10 * i))
+        r = db.last(f"RETURN fn::stream_apply('late-burst-{i}', {acc('marta')}, {acc('ana')}, 1.00dec, "
+                    f"'transfer', 'test', <datetime>'{when}');")
+        if r["status"] != "done":
+            print(f"ráfaga atrasada: el cargo {i} no se aplicó ({r['reason']})  FALLO")
+            return False
+    n = db.last(f"RETURN count(SELECT id FROM fraud_alert WHERE kind = 'velocity' AND account = {acc('marta')});")
+    ok = n == 1
+    print(f"ráfaga de hace 10 minutos aplicada ahora: {n} alerta{'s' if n != 1 else ''} de velocidad"
+          f"  {'ok' if ok else 'FALLO'}")
     return ok
 
 

@@ -1,0 +1,3 @@
+2026-12-11T14:40:18.381269214Z waiting for SurrealDB at http://surrealdb:8000 and Kafka at kafka:29092
+2026-12-11T14:40:18.506042145Z database dx/stream already loaded, kept as it is (--reset to start over)
+2026-12-11T14:40:18.510647095Z topics payments, fraud-alerts, payments-dlq ready, 3 partitions each

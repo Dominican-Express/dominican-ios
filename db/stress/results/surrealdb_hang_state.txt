@@ -1,0 +1,47 @@
+Fri Dec 11 12:26:38 PM UTC 2026
+State:	S (sleeping)
+VmRSS:	  445820 kB
+Threads:	37
+surreal S
+surrealdb-worke S
+surrealdb-worke S
+surrealdb-worke S
+surrealdb-worke S
+surrealdb-worke S
+surrealdb-worke S
+surrealdb-worke S
+surrealdb-worke S
+surrealdb-logge S
+surrealdb-logge S
+surrealdb-threa S
+surrealdb-threa S
+surrealdb-threa S
+surrealdb-threa S
+surrealdb-threa S
+surrealdb-threa S
+surrealdb-threa S
+surrealdb-threa S
+surrealdb-threa S
+surrealdb-threa S
+surrealdb-threa S
+surrealdb-threa S
+surrealdb-threa S
+surrealdb-threa S
+surrealdb-threa S
+surrealdb-threa S
+surreal S
+surrealkv-commi S
+surrealdb-worke S
+surrealdb-worke S
+surrealdb-worke S
+surrealdb-worke S
+surrealdb-worke S
+surrealdb-worke S
+surrealdb-worke S
+surrealdb-worke S
+low 0
+high 0
+max 0
+oom 0
+oom_kill 0
+oom_group_kill 0
