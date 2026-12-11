@@ -757,7 +757,12 @@ never half written, which `fn::reconcile()` checks. Order is guaranteed per
 account (the key), and event time fixes what partitions do not order. Delivery
 is at least once from Kafka and exactly one effect in the database thanks to
 the message record. The alert path is weaker on purpose: an alert can reach
-the topic twice and dashboards drop the repeat.
+the topic twice and dashboards drop the repeat. One exception, found under
+load: when SurrealDB 3.2.4 hung and had to be killed, it lost one payment it
+had already acknowledged, which matches a known SurrealKV bug. Kafka could not
+redeliver it, because its offset was committed; `fn::reconcile()` and
+comparing committed offsets with message records found it
+([stress/STRESS.md](stress/STRESS.md), section 2).
 
 **Limits of this setup:**
 
