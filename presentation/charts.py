@@ -244,9 +244,9 @@ def ingestion():
     SurrealDB (db/STREAMING.md, sección 6; MacBook Air M3, 2026-12-09)."""
     fig, ax = plt.subplots(figsize=(12, 3.1))
     clean(ax)
-    rows = [("Kafka accepts, acks=all", 5800, "about 5,800 msg/s", LINE),
+    rows = [("Producer, acks=all", 5800, "about 5,800 msg/s", LINE),
             ("1 consumer into SurrealDB", 180, "180 msg/s", VIOLET),
-            ("3 consumers, 3 partitions", 290, "about 290 msg/s", VIOLET)]
+            ("3 consumers, 3 partitions", 276, "276 msg/s", VIOLET)]
     for i, (name, v, label, col) in enumerate(rows):
         y = len(rows) - i
         ax.barh(y, v, height=0.5, color=c(col))
