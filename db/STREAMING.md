@@ -324,8 +324,10 @@ They are the same ports as 3.3: run one setup or the other, not both.
 
 ### 3.2 On a server
 
-We run the same compose on a home server and drive it from the laptop. On the
-server, the steps of 3.1. On the laptop, from the repository root, an SSH
+We run the same compose on a home server and drive it from the laptop. On
+2026-12-09 we ran it there from a fresh `git clone` of this repository: `init`
+loaded the 2,000 customers in 27.3 s and `docker compose run --rm test` printed
+`TODO EN ORDEN`. On the server, the steps of 3.1. On the laptop, from the repository root, an SSH
 tunnel to the two ports:
 
 ```sh
@@ -651,8 +653,10 @@ Strengths:
 
 Limitations:
 
-- There is no ready-made Kafka Connect sink for SurrealDB, so the consumer is
-  our own code, and so are its retries and its dead-letter handling.
+- SurrealDB's own Kafka import, [Surreal Sync](https://surrealdb.com/docs/build/migrating/from-files-and-streams/kafka),
+  decodes each message as Protobuf and turns it into an upsert on a table. A
+  payment needs a function call with checks in one transaction, so the consumer
+  is our own code, and so are its retries and its dead-letter handling.
 - Live queries only see their own node; with several SurrealDB nodes we need a
   bridge per node (cross-node live queries are an Enterprise feature).
 - The ring sweep is periodic (every 2 s), not per message, so a ring is
@@ -729,9 +733,9 @@ What the numbers say:
   msg/s one consumer is close to its capacity and a queue starts to form: the
   95th percentile jumps to 377 ms. The occasional maximum of half a second is
   the first messages after the consumer joins the group.
-- **The database's CPU sets the ingestion rate.** The same code and compose
-  gave 180 payments per second per consumer on an M3 and 35 on a 2019 laptop
-  CPU. Sizing this for production means sizing the SurrealDB nodes, not Kafka.
+- **The database's CPU sets the ingestion rate.** The same code gave 180
+  payments per second per consumer on an M3 (native) and 35 on a 2019 laptop
+  CPU (Docker). Sizing this for production means sizing the SurrealDB nodes, not Kafka.
 
 **Scalability.** More throughput means more partitions and more consumers in the
 group `ledger`, up to one consumer per partition, and more SurrealDB nodes
