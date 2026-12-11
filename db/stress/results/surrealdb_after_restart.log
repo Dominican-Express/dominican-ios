@@ -1,0 +1,118 @@
+2026-12-11T11:33:37.677572631Z 
+2026-12-11T11:33:37.677641280Z  .d8888b.                                             888 8888888b.  888888b.
+2026-12-11T11:33:37.677647362Z d88P  Y88b                                            888 888  'Y88b 888  '88b
+2026-12-11T11:33:37.677652331Z Y88b.                                                 888 888    888 888  .88P
+2026-12-11T11:33:37.677657391Z  'Y888b.   888  888 888d888 888d888  .d88b.   8888b.  888 888    888 8888888K.
+2026-12-11T11:33:37.677664133Z     'Y88b. 888  888 888P'   888P'   d8P  Y8b     '88b 888 888    888 888  'Y88b
+2026-12-11T11:33:37.677668552Z       '888 888  888 888     888     88888888 .d888888 888 888    888 888    888
+2026-12-11T11:33:37.677672339Z Y88b  d88P Y88b 888 888     888     Y8b.     888  888 888 888  .d88P 888   d88P
+2026-12-11T11:33:37.677675866Z  'Y8888P'   'Y88888 888     888      'Y8888  'Y888888 888 8888888P'  8888888P'
+2026-12-11T11:33:37.677679342Z 
+2026-12-11T11:33:37.677682949Z 
+2026-12-11T11:33:37.677686425Z 2026-12-11T11:33:37.676386Z  INFO surrealdb_server::env: Running 3.2.4+20260803.93ab219 for linux on x86_64
+2026-12-11T11:33:37.681613921Z 2026-12-11T11:33:37.681425Z  INFO surrealdb::core::kvs::ds: Starting kvs store at absolute path surrealkv:/data/dominican
+2026-12-11T11:33:37.688135077Z 2026-12-11T11:33:37.687907Z  INFO surrealdb::core::kvs::surrealkv: Enabling value log separation: true
+2026-12-11T11:33:37.688178859Z 2026-12-11T11:33:37.687954Z  INFO surrealdb::core::kvs::surrealkv: Setting value log max file size: 67108864
+2026-12-11T11:33:37.688183538Z 2026-12-11T11:33:37.687959Z  INFO surrealdb::core::kvs::surrealkv: Setting value log threshold: 4096
+2026-12-11T11:33:37.688191052Z 2026-12-11T11:33:37.687962Z  INFO surrealdb::core::kvs::surrealkv: Versioning enabled: true with retention period: 2592000000000000ns
+2026-12-11T11:33:37.688195040Z 2026-12-11T11:33:37.687968Z  INFO surrealdb::core::kvs::surrealkv: Versioning with versioned_index: false
+2026-12-11T11:33:37.688198857Z 2026-12-11T11:33:37.687971Z  INFO surrealdb::core::kvs::surrealkv: Setting max memtable size: 134217728
+2026-12-11T11:33:37.688202504Z 2026-12-11T11:33:37.687974Z  INFO surrealdb::core::kvs::surrealkv: Setting block cache capacity: 16777216
+2026-12-11T11:33:37.688206141Z 2026-12-11T11:33:37.687980Z  INFO surrealdb::core::kvs::surrealkv: Setting block size: 65536
+2026-12-11T11:33:37.688582180Z 2026-12-11T11:33:37.688412Z  INFO surrealkv::lsm: === Starting LSM tree initialization ===
+2026-12-11T11:33:37.689127939Z 2026-12-11T11:33:37.688439Z  INFO surrealkv::lsm: Database path: "/data/dominican"
+2026-12-11T11:33:37.707514458Z 2026-12-11T11:33:37.707235Z  INFO surrealkv::lsm: Manifest state: log_number=0, last_sequence=0
+2026-12-11T11:33:37.707562438Z 2026-12-11T11:33:37.707271Z  INFO surrealkv::wal::recovery: Starting WAL recovery from directory: "/data/dominican/wal"
+2026-12-11T11:33:37.707566456Z 2026-12-11T11:33:37.707357Z  INFO surrealkv::wal::recovery: Replaying WAL segments #00000000000000000000 to #00000000000000000000
+2026-12-11T11:33:37.708674836Z 2026-12-11T11:33:37.708141Z  INFO surrealkv::wal::recovery: WAL recovery complete: 0 batches across 0 segments, 0 memtables created, max_seq_num=None
+2026-12-11T11:33:37.708709892Z 2026-12-11T11:33:37.708246Z  INFO surrealkv::lsm: === LSM tree initialization complete ===
+2026-12-11T11:33:37.710170335Z 2026-12-11T11:33:37.709798Z  INFO surrealdb::core::kvs::surrealkv: Sync mode: every transaction commit
+2026-12-11T11:33:37.710201214Z 2026-12-11T11:33:37.709814Z  INFO surrealdb::core::kvs::surrealkv: Grouped commit: enabled (timeout=5000000ns, wait_threshold=12, max_batch_size=4096)
+2026-12-11T11:33:37.710207586Z 2026-12-11T11:33:37.709948Z  INFO surrealdb::core::kvs::ds: Started surrealkv kvs store
+2026-12-11T11:33:37.714601451Z 2026-12-11T11:33:37.714254Z  INFO surreal::dbs: Operation succeeded operation="check_version" attempts=1
+2026-12-11T11:33:37.714641206Z 2026-12-11T11:33:37.714289Z  INFO surrealdb::core::kvs::ds: This is a new SurrealDB instance. Initialising default namespace 'main' and database 'main'
+2026-12-11T11:33:37.728636024Z 2026-12-11T11:33:37.727007Z  INFO surreal::dbs: Operation succeeded operation="initialise_defaults" attempts=1
+2026-12-11T11:33:37.728702429Z 2026-12-11T11:33:37.727039Z  INFO surreal::dbs: Initialising credentials user=root
+2026-12-11T11:33:37.728707128Z 2026-12-11T11:33:37.727124Z  INFO surrealdb::core::kvs::ds: Credentials were provided, and no root users were found. The root user 'root' will be created
+2026-12-11T11:33:37.778669424Z 2026-12-11T11:33:37.778149Z  INFO surreal::dbs: Operation succeeded operation="initialise_credentials" attempts=1
+2026-12-11T11:33:37.780996913Z 2026-12-11T11:33:37.780648Z  INFO surreal::dbs: Operation succeeded operation="Insert node" attempts=1
+2026-12-11T11:33:37.781028232Z 2026-12-11T11:33:37.780722Z  INFO surreal::dbs: Operation succeeded operation="Expire nodes" attempts=1
+2026-12-11T11:33:37.781032230Z 2026-12-11T11:33:37.780745Z  INFO surreal::dbs: Operation succeeded operation="Remove nodes" attempts=1
+2026-12-11T11:33:37.803770534Z 2026-12-11T11:33:37.803310Z  INFO surrealdb::net: Started web server on 0.0.0.0:8000
+2026-12-11T11:33:37.803806441Z 2026-12-11T11:33:37.803401Z  INFO surrealdb::net: Listening for a system shutdown signal.
+2026-12-11T11:38:23.375537473Z 2026-12-11T11:38:23.375285Z  INFO surrealkv::wal::manager: WAL rotated and fsynced: 00000000000000000000 -> 00000000000000000001
+2026-12-11T11:38:24.111325629Z 2026-12-11T11:38:24.111156Z  INFO surrealkv::lsm: Manifest updated atomically: table_id=1, log_number=1, last_sequence=588318
+2026-12-11T11:38:24.136653578Z 2026-12-11T11:38:24.136516Z  INFO surrealkv::lsm: Cleaned up 1 old WAL segments (min_wal_to_keep=1)
+2026-12-11T11:43:19.878841393Z 2026-12-11T11:43:19.878681Z  INFO surrealkv::wal::manager: WAL rotated and fsynced: 00000000000000000001 -> 00000000000000000002
+2026-12-11T11:43:20.610367716Z 2026-12-11T11:43:20.610208Z  INFO surrealkv::lsm: Manifest updated atomically: table_id=2, log_number=2, last_sequence=1176548
+2026-12-11T11:43:20.631095798Z 2026-12-11T11:43:20.630904Z  INFO surrealkv::lsm: Cleaned up 1 old WAL segments (min_wal_to_keep=2)
+2026-12-11T11:46:48.039811723Z 2026-12-11T11:46:48.039646Z  INFO surrealkv::wal::manager: WAL rotated and fsynced: 00000000000000000002 -> 00000000000000000003
+2026-12-11T11:46:49.034843249Z 2026-12-11T11:46:49.034688Z  INFO surrealkv::lsm: Manifest updated atomically: table_id=3, log_number=3, last_sequence=1752853
+2026-12-11T11:46:49.048113793Z 2026-12-11T11:46:49.047971Z  INFO surrealkv::lsm: Cleaned up 1 old WAL segments (min_wal_to_keep=3)
+2026-12-11T11:48:54.307999859Z 2026-12-11T11:48:54.307865Z  INFO surrealkv::wal::manager: WAL rotated and fsynced: 00000000000000000003 -> 00000000000000000004
+2026-12-11T11:48:55.315595521Z 2026-12-11T11:48:55.315433Z  INFO surrealkv::lsm: Manifest updated atomically: table_id=4, log_number=4, last_sequence=2318632
+2026-12-11T11:48:55.345849516Z 2026-12-11T11:48:55.345658Z  INFO surrealkv::lsm: Cleaned up 1 old WAL segments (min_wal_to_keep=4)
+2026-12-11T11:51:02.757413471Z 2026-12-11T11:51:02.757240Z  INFO surrealkv::wal::manager: WAL rotated and fsynced: 00000000000000000004 -> 00000000000000000005
+2026-12-11T11:51:03.746138334Z 2026-12-11T11:51:03.745994Z  INFO surrealkv::lsm: Manifest updated atomically: table_id=6, log_number=5, last_sequence=2884274
+2026-12-11T11:51:03.782626539Z 2026-12-11T11:51:03.782448Z  INFO surrealkv::lsm: Cleaned up 1 old WAL segments (min_wal_to_keep=5)
+2026-12-11T11:53:36.844207862Z 2026-12-11T11:53:36.844043Z  INFO surrealkv::wal::manager: WAL rotated and fsynced: 00000000000000000005 -> 00000000000000000006
+2026-12-11T12:27:16.831709179Z 
+2026-12-11T12:27:16.831799459Z  .d8888b.                                             888 8888888b.  888888b.
+2026-12-11T12:27:16.831812714Z d88P  Y88b                                            888 888  'Y88b 888  '88b
+2026-12-11T12:27:16.831824066Z Y88b.                                                 888 888    888 888  .88P
+2026-12-11T12:27:16.831835527Z  'Y888b.   888  888 888d888 888d888  .d88b.   8888b.  888 888    888 8888888K.
+2026-12-11T12:27:16.831845937Z     'Y88b. 888  888 888P'   888P'   d8P  Y8b     '88b 888 888    888 888  'Y88b
+2026-12-11T12:27:16.831856076Z       '888 888  888 888     888     88888888 .d888888 888 888    888 888    888
+2026-12-11T12:27:16.831866175Z Y88b  d88P Y88b 888 888     888     Y8b.     888  888 888 888  .d88P 888   d88P
+2026-12-11T12:27:16.831876244Z  'Y8888P'   'Y88888 888     888      'Y8888  'Y888888 888 8888888P'  8888888P'
+2026-12-11T12:27:16.831886333Z 
+2026-12-11T12:27:16.831895921Z 
+2026-12-11T12:27:16.832302037Z 2026-12-11T12:27:16.831544Z  INFO surrealdb_server::env: Running 3.2.4+20260803.93ab219 for linux on x86_64
+2026-12-11T12:27:16.834452273Z 2026-12-11T12:27:16.834300Z  INFO surrealdb::core::kvs::ds: Starting kvs store at absolute path surrealkv:/data/dominican
+2026-12-11T12:27:16.838496933Z 2026-12-11T12:27:16.838137Z  INFO surrealdb::core::kvs::surrealkv: Enabling value log separation: true
+2026-12-11T12:27:16.838551696Z 2026-12-11T12:27:16.838159Z  INFO surrealdb::core::kvs::surrealkv: Setting value log max file size: 67108864
+2026-12-11T12:27:16.838558980Z 2026-12-11T12:27:16.838163Z  INFO surrealdb::core::kvs::surrealkv: Setting value log threshold: 4096
+2026-12-11T12:27:16.838585540Z 2026-12-11T12:27:16.838165Z  INFO surrealdb::core::kvs::surrealkv: Versioning enabled: true with retention period: 2592000000000000ns
+2026-12-11T12:27:16.838590880Z 2026-12-11T12:27:16.838169Z  INFO surrealdb::core::kvs::surrealkv: Versioning with versioned_index: false
+2026-12-11T12:27:16.838596470Z 2026-12-11T12:27:16.838172Z  INFO surrealdb::core::kvs::surrealkv: Setting max memtable size: 134217728
+2026-12-11T12:27:16.838600598Z 2026-12-11T12:27:16.838174Z  INFO surrealdb::core::kvs::surrealkv: Setting block cache capacity: 16777216
+2026-12-11T12:27:16.838604275Z 2026-12-11T12:27:16.838179Z  INFO surrealdb::core::kvs::surrealkv: Setting block size: 65536
+2026-12-11T12:27:16.838608102Z 2026-12-11T12:27:16.838263Z  INFO surrealkv::lsm: === Starting LSM tree initialization ===
+2026-12-11T12:27:16.838611829Z 2026-12-11T12:27:16.838271Z  INFO surrealkv::lsm: Database path: "/data/dominican"
+2026-12-11T12:27:16.838648268Z 2026-12-11T12:27:16.838563Z  INFO surrealkv::levels: Loading manifest from "/data/dominican/manifest/00000000000000000000.manifest"
+2026-12-11T12:27:16.846341511Z 2026-12-11T12:27:16.846153Z  INFO surrealkv::levels: Manifest loaded successfully: version=1, log_number=5, last_sequence=2884274, tables=2, levels=6
+2026-12-11T12:27:16.846384632Z 2026-12-11T12:27:16.846286Z  INFO surrealkv::wal::manager: WAL: advancing from min_log_number 5 to 6 (highest existing segment)
+2026-12-11T12:27:16.848716842Z 2026-12-11T12:27:16.848512Z  INFO surrealkv::lsm: Manifest state: log_number=5, last_sequence=2884274
+2026-12-11T12:27:16.848776585Z 2026-12-11T12:27:16.848538Z  INFO surrealkv::wal::recovery: Starting WAL recovery from directory: "/data/dominican/wal"
+2026-12-11T12:27:16.848791252Z 2026-12-11T12:27:16.848650Z  INFO surrealkv::wal::recovery: Replaying WAL segments #00000000000000000005 to #00000000000000000006
+2026-12-11T12:27:17.944550707Z 2026-12-11T12:27:17.944365Z  WARN surrealkv::wal::recovery: WAL segment #00000000000000000005 exceeds single memtable capacity, splitting
+2026-12-11T12:27:17.944787794Z 2026-12-11T12:27:17.944706Z  INFO surrealkv::wal::recovery: Replayed 28368 batches from WAL segment #00000000000000000005
+2026-12-11T12:27:17.947209092Z 2026-12-11T12:27:17.947133Z  INFO surrealkv::wal::recovery: Replayed 176 batches from WAL segment #00000000000000000006
+2026-12-11T12:27:17.947422585Z 2026-12-11T12:27:17.947148Z  INFO surrealkv::wal::recovery: WAL recovery complete: 28544 batches across 2 segments, 3 memtables created, max_seq_num=Some(3453375)
+2026-12-11T12:27:17.947437944Z 2026-12-11T12:27:17.947372Z  INFO surrealkv::lsm: Recovery: flushing 2 intermediate memtables to SST
+2026-12-11T12:27:18.781630873Z 2026-12-11T12:27:18.781466Z  INFO surrealkv::lsm: Manifest updated atomically: table_id=7, log_number=6, last_sequence=3449949
+2026-12-11T12:27:18.781672912Z 2026-12-11T12:27:18.781491Z  INFO surrealkv::lsm: Recovery: flushed memtable to SST table_id=7, wal_number=5
+2026-12-11T12:27:18.789908497Z 2026-12-11T12:27:18.789748Z  INFO surrealkv::lsm: Manifest updated atomically: table_id=8, log_number=6, last_sequence=3449969
+2026-12-11T12:27:18.789952340Z 2026-12-11T12:27:18.789774Z  INFO surrealkv::lsm: Recovery: flushed memtable to SST table_id=8, wal_number=5
+2026-12-11T12:27:18.791787612Z 2026-12-11T12:27:18.791657Z  INFO surrealkv::lsm: Recovery: setting last memtable (wal=6) as active with 3406 entries
+2026-12-11T12:27:18.791912538Z 2026-12-11T12:27:18.791853Z  INFO surrealkv::lsm: Cleaning up orphaned VLog files below min_oldest_vlog=1
+2026-12-11T12:27:18.791921805Z 2026-12-11T12:27:18.791873Z  INFO surrealkv::lsm: === LSM tree initialization complete ===
+2026-12-11T12:27:18.793434148Z 2026-12-11T12:27:18.793317Z  INFO surrealdb::core::kvs::surrealkv: Sync mode: every transaction commit
+2026-12-11T12:27:18.793459446Z 2026-12-11T12:27:18.793331Z  INFO surrealdb::core::kvs::surrealkv: Grouped commit: enabled (timeout=5000000ns, wait_threshold=12, max_batch_size=4096)
+2026-12-11T12:27:18.793535209Z 2026-12-11T12:27:18.793452Z  INFO surrealdb::core::kvs::ds: Started surrealkv kvs store
+2026-12-11T12:27:18.796174748Z 2026-12-11T12:27:18.796014Z  INFO surreal::dbs: Operation succeeded operation="check_version" attempts=1
+2026-12-11T12:27:18.796217228Z 2026-12-11T12:27:18.796035Z  INFO surreal::dbs: Initialising credentials user=root
+2026-12-11T12:27:18.796676264Z 2026-12-11T12:27:18.796575Z  WARN surrealdb::core::kvs::ds: Credentials were provided, but existing root users were found. The root user 'root' will not be created
+2026-12-11T12:27:18.796684069Z 2026-12-11T12:27:18.796591Z  WARN surrealdb::core::kvs::ds: Consider removing the --user and --pass arguments from the server start command
+2026-12-11T12:27:18.796710960Z 2026-12-11T12:27:18.796638Z  INFO surreal::dbs: Operation succeeded operation="initialise_credentials" attempts=1
+2026-12-11T12:27:18.799177242Z 2026-12-11T12:27:18.799034Z  INFO surreal::dbs: Operation succeeded operation="Insert node" attempts=1
+2026-12-11T12:27:18.801237629Z 2026-12-11T12:27:18.801065Z  INFO surreal::dbs: Operation succeeded operation="Expire nodes" attempts=1
+2026-12-11T12:27:18.803343201Z 2026-12-11T12:27:18.803187Z  INFO surreal::dbs: Operation succeeded operation="Remove nodes" attempts=1
+2026-12-11T12:27:18.835567558Z 2026-12-11T12:27:18.835370Z  INFO surrealdb::net: Started web server on 0.0.0.0:8000
+2026-12-11T12:27:18.835605059Z 2026-12-11T12:27:18.835373Z  INFO surrealdb::net: Listening for a system shutdown signal.
+2026-12-11T12:33:04.072078474Z 2026-12-11T12:33:04.071922Z  INFO surrealkv::wal::manager: WAL rotated and fsynced: 00000000000000000006 -> 00000000000000000007
+2026-12-11T12:33:04.958290079Z 2026-12-11T12:33:04.958096Z  INFO surrealkv::lsm: Manifest updated atomically: table_id=9, log_number=7, last_sequence=4015794
+2026-12-11T12:33:04.981153715Z 2026-12-11T12:33:04.980999Z  INFO surrealkv::lsm: Cleaned up 2 old WAL segments (min_wal_to_keep=7)
+2026-12-11T12:35:12.336274088Z 2026-12-11T12:35:12.336148Z  INFO surrealkv::wal::manager: WAL rotated and fsynced: 00000000000000000007 -> 00000000000000000008
+2026-12-11T12:35:13.195894892Z 2026-12-11T12:35:13.195711Z  INFO surrealkv::lsm: Manifest updated atomically: table_id=11, log_number=8, last_sequence=4581497
+2026-12-11T12:35:13.245121418Z 2026-12-11T12:35:13.244953Z  INFO surrealkv::lsm: Cleaned up 1 old WAL segments (min_wal_to_keep=8)
