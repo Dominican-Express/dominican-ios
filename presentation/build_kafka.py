@@ -199,7 +199,7 @@ if an acknowledgement is lost and it retries, the broker keeps one copy.""")
          "stream_producer.py live --customers 2000 --rate 10 --fraud-every 30", size=17,
          color=MUTED, font=MONO)
 
-    # ------------------------------------------------------------------ Xabier, 70 s
+    # ------------------------------------------------------------------ Xabier, 72 s
     s = frame(prs, next(num), "The consumer: one effect per payment", "Commit after booking: at least once. The id: one effect",
               notes="""
 XABIER. The consumer is where a payment can be lost or paid twice. Consumers in the same
@@ -424,7 +424,7 @@ XABIER and JAVIER. Plan C, only if neither the laptop nor the server works: the 
 recorded on this laptop on 12 December, 4 minutes, with the same script as slide 8, so
 the narration is the same. Two takes joined with a fade: the pipeline (producer,
 consumer, bridge, dashboard; the first ring just after 0:35, the frozen mule just after
-1:05, the Ctrl-C at 1:52 and the restart at 2:02), and the queries from 2:57: the delay jumps
+1:05, the Ctrl-C at 1:52, the consumer back at about 2:04), and the queries from 2:57: the delay jumps
 to 896 and 636 ms in the minutes of the stop and returns to 15, 6 payments refused as
 account_frozen, the latest ring over the graph 900, 880 and 860, and reconcile mismatches
 0. Back to the talk: type 9 and Enter.""")

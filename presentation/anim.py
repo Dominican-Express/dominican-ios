@@ -7,8 +7,9 @@ nativas de style.py, y se monta con ffmpeg (paleta) y gifsicle (sin bucle, el
 PNG, que es lo que ve preview.py y lo que va al PDF.
 
 Reglas: el primer fotograma ya es una diapositiva con sentido (todas las cajas
-están desde el principio; solo se mueve el recorrido) y el último es el
-diagrama estático completo. Los diagramas no llevan cifras: solo las etiquetas
+están desde el principio; solo se mueve el recorrido). El último es el diagrama
+estático en la 2 y la gráfica en la 11; en la 7 se queda con la historia entera
+(la cruz de la caída y las dos frases). Los diagramas no llevan cifras: solo las etiquetas
 que ya estaban en la diapositiva. La gráfica sale de db/stress/results/.
 """
 import csv

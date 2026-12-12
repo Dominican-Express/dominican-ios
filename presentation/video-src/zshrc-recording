@@ -1,0 +1,26 @@
+# FIFO shell for the Kafka plan-C video (from zshrc-grabacion, video 1).
+# New: writes its own PID and tty next to the FIFO, so the driver can stop the
+# foreground process by exact PID and print ^C on this terminal.
+export PATH="$HOME/.local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin" _ZO_DOCTOR=0
+cd ${DX_CD:-~/Developer/dominican-ios}
+PROMPT='%F{#cb63f9}$%f '
+unsetopt BEEP
+printf '\e]0;%s\a' "${DX_TITLE:-Dominican Express}"
+clear
+if [[ -n $DX_FIFO ]]; then
+  [[ -p $DX_FIFO ]] || mkfifo $DX_FIFO
+  echo $$ > $DX_FIFO.pid
+  tty > $DX_FIFO.tty
+  P=$'\e[38;2;203;99;249m$\e[0m '
+  printf '%s' "$P"
+  while true; do
+    while IFS= read -r line; do
+      if [[ $line == __clear ]]; then clear; printf '%s' "$P"; continue; fi
+      if [[ $line == __exit ]]; then exit 0; fi
+      for ((i=1;i<=${#line};i++)); do printf '%s' "${line[i]}"; sleep 0.0$((6+RANDOM%5)); done
+      sleep 0.4; printf '\n'
+      eval "$line"
+      printf '%s' "$P"
+    done < $DX_FIFO
+  done
+fi
