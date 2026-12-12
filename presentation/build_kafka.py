@@ -20,7 +20,7 @@ from pptx.util import Inches as I
 import anim
 import charts
 from build import REPO, app_icon, commands, qr_png
-from style import (CARD, H, MARGIN, MONO, MUTED, TOP, VIOLET, W, arrow, box, frame, grid,
+from style import (BOTTOM, CARD, H, MARGIN, MONO, MUTED, TOP, VIOLET, W, arrow, box, frame, grid,
                    picture, text)
 
 
@@ -245,6 +245,8 @@ consumer, the bridge and the dashboard. Start the producer now.
      "Kafka kept the messages; the consumer continues from its offset."
 JAVIER 2:50 stream-queries: delay per minute (a jump there is the ten-second stop), the
      money path of the ring over the graph, and reconcile mismatches 0.
+PLAN C, if neither the laptop nor the server works: type 16 and Enter to jump to the
+recorded demo, and 9 and Enter to come back.
 PLAN B, if the consumer shows nothing after 20 seconds, without apologising. The server
 runs the whole compose, reset (down -v, then up) less than 45 minutes before the talk:
 after 50 minutes every planted ring hits frozen accounts, and after about 80 the payers
@@ -414,6 +416,27 @@ every balance with the sum of its ledger entries, finds zero mismatches.""")
         ["reconcile_mismatches", "0"],
         ["money_in_customer_accounts", "4059625.60"],
     ], header=False, size=13, first_col_bold=False)
+
+    # ------------------------------------------------------------------ backup, not timed
+    s = frame(prs, next(num), "Backup: the live demo, recorded",
+              "Only if the live demo fails. Recorded on this laptop, 2026-12-12", notes="""
+XABIER and JAVIER. Plan C, only if neither the laptop nor the server works: the same demo
+recorded on this laptop on 12 December, 4 minutes, with the same script as slide 8, so
+the narration is the same. Two takes joined with a fade: the pipeline (producer,
+consumer, bridge, dashboard; the first ring just after 0:35, the frozen mule just after
+1:05, the Ctrl-C at 1:52 and the restart at 2:02), and the queries from 2:57: the delay jumps
+to 896 and 636 ms in the minutes of the stop and returns to 15, 6 payments refused as
+account_frozen, the latest ring over the graph 900, 880 and 860, and reconcile mismatches
+0. Back to the talk: type 9 and Enter.""")
+    video = HERE / "assets" / "video" / "kafka-demo.mp4"
+    poster = HERE / "assets" / "video" / "kafka-poster.png"
+    vh = BOTTOM - TOP                     # 16:9 exacto y centrado, para que no se estire
+    vw = int(vh * 16 / 9)
+    if STATIC or not video.exists():
+        picture(s, poster, x=int((W - vw) / 2), y=int(TOP), max_w=vw, max_h=vh)
+    else:
+        s.shapes.add_movie(str(video), int((W - vw) / 2), TOP, vw, vh,
+                           poster_frame_image=str(poster), mime_type="video/mp4")
 
     out = HERE / ("dominican-express-kafka-static.pptx" if STATIC else "dominican-express-kafka.pptx")
     prs.save(out)
