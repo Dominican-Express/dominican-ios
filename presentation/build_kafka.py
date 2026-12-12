@@ -17,40 +17,52 @@ from pptx import Presentation
 from pptx.enum.text import PP_ALIGN
 from pptx.util import Inches as I
 
+import anim
 import charts
 from build import REPO, app_icon, commands, qr_png
 from style import (CARD, H, MARGIN, MONO, MUTED, TOP, VIOLET, W, arrow, box, frame, grid,
                    picture, text)
 
 
+# Con --static se meten los PNG del último fotograma en vez de los GIF animados
+# (para exportar a PDF, que no anima).
+STATIC = "--static" in sys.argv
+
+
+def moving(pair):
+    gif, png = pair
+    return png if STATIC else gif
+
+
 def cover(s):
-    picture(s, charts.graph("graph-right", 6.6, 6.6), x=int(I(6.6)), y=int(I(0.45)),
-            max_w=I(6.6), max_h=I(6.6))
-    picture(s, app_icon(), x=int(MARGIN), y=int(I(1.05)), max_w=I(1.1), max_h=I(1.1))
-    text(s, MARGIN, I(2.55), I(6.0), I(0.9), "Dominican Express", size=42, bold=True)
-    text(s, MARGIN, I(3.5), I(6.0), I(0.9), "Real-time payments through Kafka\ninto SurrealDB",
-         size=24, color=MUTED)
+    """Sin grafo (el profesor: «empezáis con un grafo así de repente y no se
+    entiende nada»): el título, el subtítulo dibujado en tres cajas y cada
+    ponente con su parte técnica."""
+    picture(s, app_icon(), x=int(MARGIN), y=int(I(0.6)), max_w=I(0.9), max_h=I(0.9))
+    text(s, I(7.73), I(0.88), I(5.0), I(0.4), "Advanced Databases, UFV. Project II", size=16,
+         color=MUTED, align=PP_ALIGN.RIGHT)
+    text(s, MARGIN, I(1.95), I(12.1), I(1.1), "Dominican Express", size=60, bold=True)
+    text(s, MARGIN, I(3.1), I(12.1), I(0.5), "Real-time payments through Kafka into SurrealDB",
+         size=26, color=MUTED)
+    bw, gap, y, bh = I(2.6), I(0.55), I(4.05), I(0.7)
+    for i, (lab, acc) in enumerate([("payments", False), ("Kafka", True), ("SurrealDB", False)]):
+        x = MARGIN + i * (bw + gap)
+        box(s, x, y, bw, bh, lab, accent=acc, size=20)
+        if i:
+            arrow(s, x - gap, y + bh // 2, x, y + bh // 2)
+    cw, cg, cy, ch = I(3.85), I(0.275), I(5.3), I(1.25)
     for i, (name, part) in enumerate([("Jorge Pérez", "Kafka: KRaft, topics, producer"),
                                       ("Xabier Ariznabarreta", "consumer, live demo, load test"),
                                       ("Javier Pérez", "ordering, ingestion, limits")]):
-        text(s, MARGIN, I(4.55) + i * I(0.45), I(2.6), I(0.42), name, size=17, bold=True)
-        text(s, MARGIN + I(2.6), I(4.55) + i * I(0.45), I(3.9), I(0.42), part, size=17,
-             color=MUTED)
-    text(s, MARGIN, I(6.05), I(6.0), I(0.4), "Advanced Databases, UFV. Project II", size=18,
-         color=MUTED)
-
-
-def flow(s, y, steps, w=I(2.05), gap=I(0.45), size=18):
-    """Una fila de cajas unidas por flechas: (título, subtítulo, acento)."""
-    for i, (title, sub, acc) in enumerate(steps):
-        x = MARGIN + i * (w + gap)
-        box(s, x, y, w, I(0.95), title, sub=sub, accent=acc, size=size)
-        if i:
-            arrow(s, x - gap, y + I(0.47), x, y + I(0.47))
+        x = MARGIN + i * (cw + cg)
+        box(s, x, cy, cw, ch, "")
+        text(s, x + I(0.25), cy + I(0.22), cw - I(0.5), I(0.4), name, size=19, bold=True)
+        text(s, x + I(0.25), cy + I(0.7), cw - I(0.5), I(0.35), part, size=16, color=MUTED)
 
 
 def build():
     g = charts.all_charts()
+    mv = anim.all_anims()
     prs = Presentation()
     prs.slide_width, prs.slide_height = W, H
     num = iter(range(1, 100))
@@ -76,26 +88,9 @@ fraud-alerts, and the analyst's dashboard reads Kafka, never the database. Why n
 dashboards listen to SurrealDB directly? We measured it: with two subscribers at once on
 one node, they received 23 and 24 of 30 notifications, with no error. A topic keeps every
 alert, and it can be read again.""")
-    bw, gap = I(2.55), I(0.55)
-    col = [MARGIN + I(0.15) + i * (bw + gap) for i in range(4)]
-    y_dlq, y1, y2 = TOP + I(0.05), TOP + I(1.35), TOP + I(3.05)
-    bh = I(0.95)
-    for i, (title, sub, acc) in enumerate([("producer", "card network, banks", False),
-                                           ("payments", "topic", True),
-                                           ("consumer", "group ledger", False),
-                                           ("SurrealDB", "books, decides", False)]):
-        box(s, col[i], y1, bw, bh, title, sub=sub, accent=acc, size=20)
-        if i:
-            arrow(s, col[i] - gap, y1 + bh // 2, col[i], y1 + bh // 2)
-    box(s, col[2] + I(0.3), y_dlq, bw - I(0.6), I(0.8), "payments-dlq", sub="unreadable", size=17)
-    arrow(s, col[2] + bw // 2, y1, col[2] + bw // 2, y_dlq + I(0.8))
-    for i, (title, sub, acc) in [(3, ("bridge", "LIVE SELECT per node", False)),
-                                 (2, ("fraud-alerts", "topic", True)),
-                                 (1, ("dashboard", "reads Kafka only", False))]:
-        box(s, col[i], y2, bw, bh, title, sub=sub, accent=acc, size=20)
-        if i < 3:
-            arrow(s, col[i + 1], y2 + bh // 2, col[i] + bw, y2 + bh // 2)
-    arrow(s, col[3] + bw // 2, y1 + bh, col[3] + bw // 2, y2)
+    # El diagrama es un GIF: un pago recorre la entrada en violeta y una alerta la
+    # salida en rosa, y queda el diagrama de siempre (anim.pipeline).
+    picture(s, moving(mv["pipeline"]), x=int(MARGIN), y=int(TOP), max_w=I(12.13), max_h=I(4.0))
     text(s, MARGIN + I(0.15), TOP + I(4.4), I(11.8), I(0.45),
          "Live queries, two subscribers on one node: 23 and 24 of 30 notifications",
          size=17, color=MUTED, font=MONO)
@@ -218,12 +213,13 @@ Without the id, 61; committing first, 59. Two more things we found by running it
 unreadable message used to stop the consumer forever; now it goes to the dead-letter
 topic, is committed, and the partition moves on. And if a consumer dies silently, after
 six seconds the group gives its partitions to the others. Let us see it run.""")
-    flow(s, TOP + I(0.2), [("message", "from Kafka", False), ("parse", "bad: payments-dlq", False),
-                           ("stream_apply", "pay + id, one tx", True), ("commit offset", "after OK", False)],
-         w=I(2.65), gap=I(0.5), size=18)
-    grid(s, MARGIN + I(0.3), TOP + I(1.5), [I(5.9), I(5.9)], I(0.6), [
+    # La fila es un GIF: cae después de pagar y antes de confirmar, vuelve a
+    # llegar, el id ya está y se confirma (anim.redelivery). Por eso la tabla ya
+    # no repite ese caso.
+    picture(s, moving(mv["redelivery"]), x=int(MARGIN), y=int(TOP + I(0.1)), max_w=I(12.13),
+            max_h=I(1.85))
+    grid(s, MARGIN + I(0.3), TOP + I(2.1), [I(5.9), I(5.9)], I(0.6), [
         ["If", "Then"],
-        ["crash after booking, before the commit", "redelivered, its id found: paid once"],
         ["unreadable, or 30 February", "to payments-dlq, committed, moves on"],
         ["two consumers write one account at once", "write conflict: retried, up to 8 times"],
         ["a consumer dies silently", "after 6 s the group rebalances"],
@@ -324,7 +320,7 @@ we have not repeated the test there. Meanwhile the producer never noticed, and K
 them. The restart had to be a kill, and that cost one payment the database had already
 acknowledged, another known engine bug. The reconcile query Javier just ran is what found
 it.""")
-    picture(s, g["stress_lag"], x=int(MARGIN), y=int(TOP - I(0.1)), max_w=I(6.4), max_h=I(4.6))
+    picture(s, moving(mv["stress_lag"]), x=int(MARGIN), y=int(TOP - I(0.1)), max_w=I(6.4), max_h=I(4.6))
     for j, (head, sub, acc) in enumerate([
             ("SurrealDB 3.2.4", "stopped answering at ~100,000 payments; 33 min until our restart", False),
             ("Kafka", "held 300,269 waiting messages and lost none", True),
@@ -419,7 +415,7 @@ every balance with the sum of its ledger entries, finds zero mismatches.""")
         ["money_in_customer_accounts", "4059625.60"],
     ], header=False, size=13, first_col_bold=False)
 
-    out = HERE / "dominican-express-kafka.pptx"
+    out = HERE / ("dominican-express-kafka-static.pptx" if STATIC else "dominican-express-kafka.pptx")
     prs.save(out)
     return out
 
