@@ -257,6 +257,85 @@ def ingestion():
     return save(fig, "ingestion")
 
 
+STRESS = HERE.parent / "db" / "stress" / "results"
+
+
+def stress_lag():
+    """«400,000 payments»: mensajes esperando en Kafka (lag del grupo) durante la
+    prueba de carga. db/stress/results/load.csv (ts, lag; una muestra por ts con
+    lag); cuelgue de 11:53:36 (STRESS.md §1) a 12:27:18, cuando SurrealDB vuelve a
+    escuchar (surrealdb_after_restart.log); productor terminado a las 12:07:55
+    (producer.log)."""
+    import csv
+    from datetime import datetime
+    pts = {}
+    for r in csv.DictReader(open(STRESS / "load.csv")):
+        if r["lag"]:
+            pts.setdefault(r["ts"], int(r["lag"]))
+    t = lambda ts: datetime.fromisoformat(ts.replace("Z", "+00:00"))
+    t0 = t("2026-12-11T11:45:41Z")
+    xs = [(t(k) - t0).total_seconds() / 60 for k in pts]
+    ys = [v / 1000 for v in pts.values()]
+    hang = ((t("2026-12-11T11:53:36Z") - t0).total_seconds() / 60,
+            (t("2026-12-11T12:27:18Z") - t0).total_seconds() / 60)
+    done = (t("2026-12-11T12:07:55Z") - t0).total_seconds() / 60
+    fig, ax = plt.subplots(figsize=(6.4, 4.6))
+    ax.axvspan(*hang, color=c(LILAC), alpha=0.35, linewidth=0)
+    ax.text(32, 215, "SurrealDB\nnot answering", ha="center", size=15,
+            color=c(TEXT))
+    ax.plot(xs, ys, color=c(VIOLET), linewidth=3)
+    ax.axvline(done, color=c(MUTED), linewidth=1, linestyle="--")
+    ax.text(done + 0.6, 40, "producer\ndone", size=13, color=c(MUTED))
+    ax.text(23, 318, "300,269 waiting", size=15, color=c(TEXT))
+    ax.set_xlim(0, 51)
+    ax.set_ylim(0, 350)
+    ax.set_xlabel("minutes", size=14, color=c(MUTED))
+    ax.set_ylabel("messages waiting (thousands)", size=14, color=c(MUTED))
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    for side in ("left", "bottom"):
+        ax.spines[side].set_color(c(LINE))
+    ax.tick_params(colors=c(MUTED), labelsize=12)
+    fig.tight_layout()
+    return save(fig, "stress-lag")
+
+
+def stress_sweep():
+    """«The same test, on our own design»: tiempo del barrido de anillos frente a
+    las transferencias de la ventana. db/stress/results/sweep.csv (mediana de las
+    repeticiones); 2 s es el periodo (--sweep 2), 60 s el timeout del cliente
+    (stream_common.py)."""
+    import csv
+    import statistics
+    runs = {}
+    for r in csv.DictReader(open(STRESS / "sweep.csv")):
+        runs.setdefault(int(r["transfers_in_window"]), []).append(float(r["seconds"]))
+    xs = sorted(runs)
+    ys = [statistics.median(runs[x]) for x in xs]
+    fig, ax = plt.subplots(figsize=(6.4, 4.6))
+    ax.set_xscale("log")
+    ax.set_yscale("log")
+    for y, label, x, ha in [(2, "2 s: the sweep period", 450000, "right"),
+                            (60, "60 s: client timeout", 1100, "left")]:
+        ax.axhline(y, color=c(MUTED), linewidth=1, linestyle="--")
+        ax.text(x, y * 1.15, label, size=13, color=c(MUTED), ha=ha)
+    ax.plot(xs, ys, color=c(VIOLET), linewidth=3, marker="o", markersize=8)
+    ax.set_xlabel("transfers in the window", size=14, color=c(MUTED))
+    ax.set_ylabel("seconds per sweep", size=14, color=c(MUTED))
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    for side in ("left", "bottom"):
+        ax.spines[side].set_color(c(LINE))
+    from matplotlib.ticker import FuncFormatter, NullFormatter
+    ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:,.0f}"))
+    ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g} s"))
+    ax.xaxis.set_minor_formatter(NullFormatter())
+    ax.yaxis.set_minor_formatter(NullFormatter())
+    ax.tick_params(colors=c(MUTED), labelsize=12, which="both")
+    fig.tight_layout()
+    return save(fig, "stress-sweep")
+
+
 def all_charts():
     return {
         "race": race(),
@@ -264,6 +343,8 @@ def all_charts():
         "redteam": redteam(),
         "raft": raft(),
         "ingestion": ingestion(),
+        "stress_lag": stress_lag(),
+        "stress_sweep": stress_sweep(),
         "install": terminal("install", [(r"ALL PASSED", VIOLET)]),
     }
 
