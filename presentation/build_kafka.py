@@ -20,7 +20,7 @@ from pptx.util import Inches as I
 import anim
 import charts
 from build import REPO, app_icon, commands, qr_png
-from style import (BOTTOM, CARD, H, MARGIN, MONO, MUTED, TOP, VIOLET, W, arrow, box, frame, grid,
+from style import (CARD, H, MARGIN, MONO, MUTED, TOP, VIOLET, W, arrow, background, box, frame, grid,
                    picture, text)
 
 
@@ -232,8 +232,12 @@ six seconds the group gives its partitions to the others. Let us see it run.""")
     # La demo es el vídeo (grabado el 2026-12-12, presentation/video-src/): los dos
     # lo narran encima. Los minutos de las notas son los del vídeo y cada frase dice
     # solo lo que se ve en ese momento.
-    s = frame(prs, next(num), "Demo: the pipeline running", "Recorded on this laptop, 2026-12-12",
-              notes="""
+    # Solo el vídeo, a sangre (la diapositiva y el vídeo son 16:9): sin título, sin
+    # texto abajo y sin número (Xabier, 2026-12-12).
+    next(num)
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    background(s)
+    s.notes_slide.notes_text_frame.text = """
 XABIER (0:00 to 2:57; the video plays by itself, 4:06 in total).
 0:00 "This is the pipeline running on this laptop. Four terminals: the consumer top left,
      the dashboard top right, the producer bottom left, the bridge bottom right."
@@ -257,16 +261,14 @@ JAVIER (2:57 to 4:06). "What the stream left in SurrealDB."
      5. "The latest ring over the graph: 900, 880, 860, the money going round and
         shrinking at each hop."
      6. "And reconcile: after 2,332 payments, zero mismatches. Every balance equals the
-        sum of its ledger entries." """)
+        sum of its ledger entries." """.strip()
     video = HERE / "assets" / "video" / "kafka-demo.mp4"
     poster = HERE / "assets" / "video" / "kafka-poster.png"
-    vh = BOTTOM - TOP                     # 16:9 exacto y centrado, para que no se estire
-    vw = int(vh * 16 / 9)
     if STATIC:
-        picture(s, poster, x=int((W - vw) / 2), y=int(TOP), max_w=vw, max_h=vh)
+        s.shapes.add_picture(str(poster), 0, 0, W, H)
     else:
-        s.shapes.add_movie(str(video), int((W - vw) / 2), TOP, vw, vh,
-                           poster_frame_image=str(poster), mime_type="video/mp4")
+        s.shapes.add_movie(str(video), 0, 0, W, H, poster_frame_image=str(poster),
+                           mime_type="video/mp4")
 
     # ------------------------------------------------------------------ Javier, 53 s
     s = frame(prs, next(num), "Kafka orders inside a partition, not across", "So the message carries the event time",
