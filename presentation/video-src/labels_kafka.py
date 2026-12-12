@@ -1,4 +1,4 @@
-# Captions of the Kafka plan-C video (as used on 2026-12-12): PNG with Pillow + Geist, ffmpeg overlay
+# Captions of the Kafka demo video (as used on 2026-12-12): PNG with Pillow + Geist, ffmpeg overlay
 # with alpha fades (brew ffmpeg has no drawtext). Same look as labels.py of video 1.
 #   uv run --with pillow python3 labels_kafka.py A segA-raw.mp4 segA.mp4
 # Input: OpenScreen export 1920x1080 of the 2560x1440 screen. The menu bar (20 px)

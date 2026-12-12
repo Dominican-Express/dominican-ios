@@ -1,4 +1,4 @@
-"""Driver helpers for the Kafka plan-C video. No keyboard, no Quartz:
+"""Driver helpers for the Kafka demo video. No keyboard, no Quartz:
 commands go to each pane through its FIFO; Ctrl-C is a SIGINT to the exact
 PID of the python process running under that pane's shell."""
 import os, signal, subprocess, time
