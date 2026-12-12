@@ -102,7 +102,9 @@ def render(slide, size, number):
         w, h = px(shape.width), px(shape.height)
         if shape.shape_type == MSO_SHAPE_TYPE.PICTURE:
             from io import BytesIO
-            pic = Image.open(BytesIO(shape.image.blob)).convert("RGB").resize((w, h))
+            im = Image.open(BytesIO(shape.image.blob))
+            im.seek(getattr(im, "n_frames", 1) - 1)      # un GIF se ve en su último fotograma
+            pic = im.convert("RGB").resize((w, h))
             img.paste(pic, (x, y))
         elif shape.shape_type == MSO_SHAPE_TYPE.LINE or shape.shape_type is None and hasattr(shape, "begin_x"):
             x1, y1, x2, y2 = px(shape.begin_x), px(shape.begin_y), px(shape.end_x), px(shape.end_y)
