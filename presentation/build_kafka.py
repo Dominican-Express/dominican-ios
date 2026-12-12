@@ -2,7 +2,8 @@
 
     uv run --with python-pptx --with matplotlib --with pillow --with qrcode --with networkx python presentation/build_kafka.py
 
-15 minutos con demo en directo, y Kafka en el centro (lo pidió el profesor).
+15 minutos con demo en directo, y Kafka en el centro (lo pidió el profesor). Cada
+ponente lleva una parte técnica (feedback de la primera presentación).
 La de la primera presentación sigue en build.py. Cifras: db/STREAMING.md y
 db/DECISIONS.md (21 a 24); reparto y tiempos en presentation/README.md.
 """
@@ -29,8 +30,12 @@ def cover(s):
     text(s, MARGIN, I(2.55), I(6.0), I(0.9), "Dominican Express", size=42, bold=True)
     text(s, MARGIN, I(3.5), I(6.0), I(0.9), "Real-time payments through Kafka\ninto SurrealDB",
          size=24, color=MUTED)
-    text(s, MARGIN, I(4.75), I(6.0), I(1.2), "Jorge Pérez\nXabier Ariznabarreta\nJavier Pérez",
-         size=20)
+    for i, (name, part) in enumerate([("Jorge Pérez", "Kafka: KRaft, topics, producer"),
+                                      ("Xabier Ariznabarreta", "consumer, live demo, load test"),
+                                      ("Javier Pérez", "ordering, ingestion, limits")]):
+        text(s, MARGIN, I(4.55) + i * I(0.45), I(2.6), I(0.42), name, size=17, bold=True)
+        text(s, MARGIN + I(2.6), I(4.55) + i * I(0.45), I(3.9), I(0.42), part, size=17,
+             color=MUTED)
     text(s, MARGIN, I(6.05), I(6.0), I(0.4), "Advanced Databases, UFV. Project II", size=18,
          color=MUTED)
 
@@ -50,27 +55,27 @@ def build():
     prs.slide_width, prs.slide_height = W, H
     num = iter(range(1, 100))
 
-    # ------------------------------------------------------------------ Jorge, 20 s
+    # ------------------------------------------------------------------ Jorge, 24 s
     s = frame(prs, next(num), None, notes="""
-JORGE. Good afternoon. We are Jorge, Xabier and Javier. Last time we showed a bank built
-inside SurrealDB. Today is only about Kafka: how that bank takes in a continuous stream of
-payments, books every one of them exactly once, and sends its fraud alerts back out. Then
-we run it live, and we finish with what we measured.""")
+JORGE. Good afternoon. We are Jorge, Xabier and Javier. Today there is no app on screen:
+only Kafka and the database behind it, and each of us explains one technical part.
+Payments stream through Kafka into SurrealDB, a repeated message never pays twice, and
+fraud alerts come back out. Then we run it live and show where it broke.""")
     cover(s)
 
-    # ------------------------------------------------------------------ Jorge, 60 s
+    # ------------------------------------------------------------------ Jorge, 62 s
     s = frame(prs, next(num), "The pipeline", "Payments from outside come in, fraud alerts go out",
               notes="""
-JORGE. Last time you saw the bank inside SurrealDB, so today is only what goes around it.
-A bank also receives payments that do not come from its app: the card network, other
-banks, the Bizum gateway. Here the producer plays them and writes them to the topic
-payments. The consumer group ledger reads them and books each one in SurrealDB, in one
-transaction; a message nobody can read goes to payments-dlq instead of blocking the rest.
-The way out: when the fraud rules fire inside the database, a bridge publishes the alert
-to fraud-alerts, and the analyst's dashboard reads Kafka, never the database. Why not let
-dashboards listen to SurrealDB directly? With two listeners on one node we measured 23 and
-24 of 30 notifications, with no error, and a topic keeps every alert to be read again.
-The app's own payments skip Kafka: they already commit in one transaction.""")
+JORGE. This is the whole pipeline. A bank receives payments that do not come from its own
+app: the card network, other banks, the Bizum gateway. Our producer plays them and writes
+each payment to the topic payments. The consumer group ledger reads them and books each one
+in SurrealDB as one transaction: the double entry, the edge in the graph and the
+per-payment fraud rules together, which is why this database fits a stream. That is the way in. The way out:
+when a fraud rule fires inside the database, a bridge publishes the alert to the topic
+fraud-alerts, and the analyst's dashboard reads Kafka, never the database. Why not let
+dashboards listen to SurrealDB directly? We measured it: with two subscribers at once on
+one node, they received 23 and 24 of 30 notifications, with no error. A topic keeps every
+alert, and it can be read again.""")
     bw, gap = I(2.55), I(0.55)
     col = [MARGIN + I(0.15) + i * (bw + gap) for i in range(4)]
     y_dlq, y1, y2 = TOP + I(0.05), TOP + I(1.35), TOP + I(3.05)
@@ -92,24 +97,23 @@ The app's own payments skip Kafka: they already commit in one transaction.""")
             arrow(s, col[i + 1], y2 + bh // 2, col[i] + bw, y2 + bh // 2)
     arrow(s, col[3] + bw // 2, y1 + bh, col[3] + bw // 2, y2)
     text(s, MARGIN + I(0.15), TOP + I(4.4), I(11.8), I(0.45),
-         "Live queries, two listeners on one node: 23 and 24 of 30 notifications",
+         "Live queries, two subscribers on one node: 23 and 24 of 30 notifications",
          size=17, color=MUTED, font=MONO)
     text(s, MARGIN + I(0.15), TOP + I(4.9), I(11.8), I(0.45),
          "The app's own payments skip Kafka: they already commit in one transaction",
          size=17, color=MUTED, font=MONO)
 
-    # ------------------------------------------------------------------ Jorge, 55 s
+    # ------------------------------------------------------------------ Jorge, 50 s
     s = frame(prs, next(num), "The whole pipeline, one command", "Any student can rebuild it from the repository",
               notes="""
-JORGE. The assignment asks that any other student can reproduce it, so the whole pipeline
-is one docker compose file and one command. Health checks enforce the order: Kafka is
-healthy when it answers a topic list, SurrealDB when is-ready answers. Only then init loads
-the schema and 2,000 synthetic customers with 2,000 euros each, creates the three topics
-with three partitions, and exits with code 0. Then the consumer, the bridge and the
-dashboard start, and the producer after the consumer. Automatic topic creation is off, so
-a misspelt topic fails instead of appearing silently. We tested it from a fresh clone on a
-second machine, our home server. It needs about one gigabyte of memory, most of it Kafka.
-The live demo runs the same scripts on the laptop without Docker.""")
+JORGE. Any other student has to be able to rebuild this, so the whole pipeline is one
+compose file and one command. Health checks enforce the order: Kafka is healthy when it
+lists its topics, SurrealDB when is-ready answers. Only then init loads the schema and
+2,000 synthetic customers, creates the three topics with three partitions each, and exits
+with code 0. After that the consumer, the bridge and the dashboard start, and the producer
+last. Automatic topic creation is off, so a misspelt topic fails instead of appearing
+silently. We tested it from a fresh clone on a second machine, our home server, and it
+needs about one gigabyte of memory. The live demo runs the same scripts on the laptop.""")
     box(s, MARGIN + I(0.3), TOP + I(0.05), I(11.8), I(0.65),
         "git clone ... && cd dominican-ios/db && docker compose up -d --build", font=MONO, size=19,
         fill=CARD)
@@ -126,17 +130,17 @@ The live demo runs the same scripts on the laptop without Docker.""")
          "Tested from a fresh clone on a second machine. About 1 GB of memory",
          size=17, color=MUTED, font=MONO)
 
-    # ------------------------------------------------------------------ Jorge, 60 s
+    # ------------------------------------------------------------------ Jorge, 46 s
     s = frame(prs, next(num), "Kafka in KRaft mode", "No Zookeeper: the metadata quorum lives inside Kafka",
               notes="""
-JORGE. How Kafka runs. Kafka needs a small consistent store for its own metadata: which
-topics exist and which broker leads each partition. That used to be Zookeeper, a separate
-cluster. In KRaft mode it lives inside Kafka, in an internal log replicated with Raft
-among the controllers, the same majority idea as the TiKV cluster we showed last time. Kafka 4 removed
-Zookeeper completely. We run one node that is both broker and controller, Kafka 3.9.1, in
-Docker. It has two doors: kafka 29092 for the other containers and localhost 9092 for the
-laptop, and each client is told the address it came through. In production there would
-be three controllers, so the metadata survives losing one. Now, what goes into it.""")
+JORGE. How Kafka itself runs. Kafka needs a small consistent store for its own metadata:
+which topics exist and which broker leads each partition. That used to be Zookeeper, a
+separate cluster. In KRaft mode it lives inside Kafka, in an internal log replicated with
+Raft among the controllers, and Kafka 4 removed Zookeeper completely. We run Kafka 3.9.1 as
+one process that is both broker and controller, so the quorum has one voter. That shows
+the mechanism; a production cluster would run three controllers, so the metadata survives
+losing one. The broker has two listeners, one for the other containers and one for the
+laptop. Now, what goes into it.""")
     box(s, I(1.2), TOP + I(0.25), I(10.9), I(0.95), "One Kafka process: broker + controller",
         sub="KAFKA_PROCESS_ROLES: broker,controller", accent=True, size=22)
     cols = [("Broker", "stores and serves", ":29092 containers, :9092 host"),
@@ -149,19 +153,44 @@ be three controllers, so the metadata survives losing one. Now, what goes into i
         box(s, x, TOP + I(3.9), I(3.4), I(0.85), line2, size=17, font=MONO, fill=CARD)
         arrow(s, I(6.65), TOP + I(1.2), x + I(1.7), TOP + I(1.75))
 
-    # ------------------------------------------------------------------ Jorge, 60 s
+    # ------------------------------------------------------------------ Jorge, 49 s
+    s = frame(prs, next(num), "Topics, keys and messages", "Key = source account: order per account, parallel across",
+              notes="""
+JORGE. Three topics, three partitions each. A partition is an ordered log, and every
+message in it has a position, its offset. The key of every payment is the source account.
+Kafka sends the same key to the same partition and keeps order inside a partition, so one
+account's payments are applied in the order they were made, while different accounts run
+in parallel. The value is JSON, with the amount as text, because a JSON number is a float
+and money is not. Two fields matter later: id, chosen by the sender, which makes a
+repeated copy recognisable, and at, the time the payment happened. A message nobody can
+read goes to the third topic, the dead-letter topic.""")
+    grid(s, MARGIN + I(0.3), TOP + I(0.2), [I(3.0), I(3.4), I(1.6), I(3.8)], I(0.66), [
+        ["Topic", "Key", "Parts", "Value"],
+        ["payments", "source account", "3", "the payment"],
+        ["fraud-alerts", "account", "3", "the alert"],
+        ["payments-dlq", "original key", "3", "original, reason in header"],
+    ], size=19, first_col_bold=False)
+    box(s, MARGIN + I(0.3), TOP + I(3.0), I(11.8), I(1.55),
+        '{"id": "1796828792-0000132", "from": "c00472", "to": "c01506",\n'
+        ' "amount": "34.94", "kind": "transfer",\n'
+        ' "at": "2026-12-09T15:06:41.204118Z"}',
+        font=MONO, size=19, fill=CARD)
+    text(s, MARGIN + I(0.3), TOP + I(4.75), I(11.8), I(0.45),
+         "same key -> same partition · replication factor 1 · retention 7 days (default)",
+         size=17, color=MUTED, font=MONO)
+
+    # ------------------------------------------------------------------ Jorge, 58 s
     s = frame(prs, next(num), "The producer", "A continuous stream, with the fraud planted inside",
               notes="""
-JORGE. The producer plays the card network and the other banks: ten payments per second
-until it is stopped, each keyed by the source account and stamped with the time of the
-payment. The hard part was making traffic that does not fool our own fraud rules. Normal
-payers and payees are separate accounts, so random payments never close a cycle that looks
-like a money-mule ring. A payer almost always rests 76 seconds before paying again,
-because five payments in five minutes is a burst alert: our first run, 20 per
-second over 500 payers, flagged innocent accounts. Every 30 seconds it plants real fraud,
-a ring of 900, 880 and 860 euros and a burst of six charges, and in the next round a mule
-of the previous ring tries to take 500 euros out and is refused. Finally, acks all with an
-idempotent producer: a retried send is stored once. With one broker, all means that one.""")
+JORGE. The producer sends ten payments per second until it is stopped. The hard part was
+traffic that does not fool our own fraud rules. Payers and payees are separate accounts,
+so random payments never close a cycle that looks like a money-mule ring. And a payer
+almost always rests 76 seconds before paying again, because five payments in five minutes
+is a burst alert: our first trial, 20 per second over 500 payers, flagged innocent
+accounts. Every 30 seconds it plants real fraud, a ring of 900, 880 and 860 euros and a
+burst of six charges, and in the next round a mule from the previous ring tries to take
+500 euros out and is refused. For delivery it uses acks all and the idempotent producer:
+if an acknowledgement is lost and it retries, the broker keeps one copy.""")
     grid(s, MARGIN + I(0.3), TOP + I(0.15), [I(6.5), I(5.3)], I(0.62), [
         ["What it does", "Why"],
         ["10 payments per second, until stopped", "the continuous stream"],
@@ -175,53 +204,32 @@ idempotent producer: a retried send is stored once. With one broker, all means t
          "stream_producer.py live --customers 2000 --rate 10 --fraud-every 30", size=17,
          color=MUTED, font=MONO)
 
-    # ------------------------------------------------------------------ Xabier, 60 s
-    s = frame(prs, next(num), "Topics, keys and messages", "Key = source account: order per account, parallel across",
-              notes="""
-XABIER. Three topics, three partitions each. The key of every payment is the source
-account: the producer sends the same key to the same partition, and Kafka keeps order
-inside a partition, so one account's payments are applied in the order they were made
-while different accounts run in parallel. The value is JSON with the amount as text. Two
-fields matter for Kafka: id, chosen by the sender, makes a repeated copy recognisable, and
-at is the time the payment happened, which turned out to matter, as Javier will show. A
-message nobody can read goes to the dead-letter topic with the reason in a header, instead
-of blocking its partition.""")
-    grid(s, MARGIN + I(0.3), TOP + I(0.2), [I(3.0), I(3.4), I(1.6), I(3.8)], I(0.66), [
-        ["Topic", "Key", "Parts", "Value"],
-        ["payments", "source account", "3", "the payment"],
-        ["fraud-alerts", "account", "3", "the alert"],
-        ["payments-dlq", "original key", "3", "original, reason in header"],
-    ], size=19, first_col_bold=False)
-    box(s, MARGIN + I(0.3), TOP + I(3.0), I(11.8), I(1.55),
-        '{"id": "1796828792-0000132", "from": "c00472", "to": "c01506",\n'
-        ' "amount": "34.94", "kind": "transfer", "at": "2026-12-09T15:06:41.204118Z"}',
-        font=MONO, size=19, fill=CARD)
-
-    # ------------------------------------------------------------------ Xabier, 75 s
+    # ------------------------------------------------------------------ Xabier, 70 s
     s = frame(prs, next(num), "The consumer: one effect per payment", "Commit after booking: at least once. The id: one effect",
               notes="""
-XABIER. Last time you saw the result, 60 of 60. Today, what the consumer does when things
-go wrong. It commits the offset only after SurrealDB says OK, so a crash means the message
-comes again: at least once. One function, stream apply, books the payment and records the
-message id with a SHA-256 fingerprint of its content, in the same transaction, so a copy is
-skipped and the same id with different content is refused as id reused. Before the
-dead-letter topic, one bad message stopped the consumer forever: now anything unreadable, even the
-30th of February, goes to the dead-letter topic, is committed, and the partition moves on.
-With several consumers, two payments into one account at once are a write conflict: the
-consumer retries up to eight times, which is safe because the function is idempotent. And if a consumer dies silently, after 6 seconds the group
-gives its partitions to the others.""")
+XABIER. The consumer is where a payment can be lost or paid twice. Consumers in the same
+group share the partitions, and the group remembers, for each partition, how far it has
+got: its committed offset. We turned automatic commit off: the consumer commits an offset only after
+SurrealDB says OK. So if it crashes in between, Kafka delivers the message again: that is
+at least once. To make the second copy harmless, one function, stream apply, books the
+payment and stores the message id in the same transaction, so the copy finds the id and
+does not pay. We tested it by killing the consumer at message 25: 60 payments of 60.
+Without the id, 61; committing first, 59. Two more things we found by running it. One
+unreadable message used to stop the consumer forever; now it goes to the dead-letter
+topic, is committed, and the partition moves on. And if a consumer dies silently, after
+six seconds the group gives its partitions to the others. Let us see it run.""")
     flow(s, TOP + I(0.2), [("message", "from Kafka", False), ("parse", "bad: payments-dlq", False),
                            ("stream_apply", "pay + id, one tx", True), ("commit offset", "after OK", False)],
          w=I(2.65), gap=I(0.5), size=18)
     grid(s, MARGIN + I(0.3), TOP + I(1.5), [I(5.9), I(5.9)], I(0.6), [
         ["If", "Then"],
-        ["same id, different content", "refused: id_reused"],
+        ["crash after booking, before the commit", "redelivered, its id found: paid once"],
         ["unreadable, or 30 February", "to payments-dlq, committed, moves on"],
         ["two consumers write one account at once", "write conflict: retried, up to 8 times"],
         ["a consumer dies silently", "after 6 s the group rebalances"],
     ], size=18, first_col_bold=False)
     text(s, MARGIN + I(0.3), TOP + I(4.8), I(11.8), I(0.45),
-         "Last time: killed at message 25, 60 of 60; 61 without id; 59 commit-first",
+         "enable.auto.commit=false · crash test: 60 of 60; 61 without id; 59 commit-first",
          size=17, color=MUTED, font=MONO)
 
     # ------------------------------------------------------------------ Xabier and Javier, 240 s
@@ -232,7 +240,9 @@ consumer, the bridge and the dashboard. Start the producer now.
      done. "Each line is one ACID transaction in SurrealDB."
 0:30 The producer plants the first ring. The consumer prints the ring sweep; the
      dashboard shows the money-mule alerts. "The alert was born in SurrealDB, left
-     through Kafka, and the dashboard never touched the database."
+     through Kafka, and the dashboard never touched the database." The burst rule runs
+     inside each payment's transaction; the ring is found by the sweep, seconds after its
+     last hop.
 1:00 Second ring. From now on a mule of the previous ring tries 500 EUR and the consumer
      prints rejected (account_frozen).
 1:50 Ctrl-C on the consumer, wait ten seconds with the producer running, start it again.
@@ -254,18 +264,18 @@ producer: they would join the server's group and double the traffic.""")
                  ("Ctrl-C, then restart", "continues from its offset"),
                  ("demo.sh stream-queries", "what is in SurrealDB")])
 
-    # ------------------------------------------------------------------ Javier, 60 s
+    # ------------------------------------------------------------------ Javier, 53 s
     s = frame(prs, next(num), "Kafka orders inside a partition, not across", "So the message carries the event time",
               notes="""
-JAVIER. Something we only found by running it. A money-mule ring is three payments: A to
+JAVIER. One thing we only found by running it. A money-mule ring is three payments: A to
 B, B to C, C to A, each a bit smaller because the mule keeps a commission. Three source
-accounts are three keys, which can land in different partitions, and Kafka gives no order
-across partitions. In our first continuous run the last hop was booked 17 milliseconds
-before the first. The detector saw the amount go up instead of down and only called it a
-possible ring. The fix: the producer writes the time the payment happened in the message,
-and the database books it at that time, accepted only within seven days back, Kafka's
-default retention, and one minute ahead. After that, three planted rings gave nine ring
-alerts and no possible ones.""")
+accounts are three keys, so they can land in different partitions, and Kafka gives no
+order across partitions. In our first continuous run the last hop was booked 17
+milliseconds before the first, the detector saw the amount go up, and it only called it a
+possible ring. The fix: the message carries the time the payment happened, and the
+database books it at that time, accepted only within seven days back, Kafka's default
+retention, and one minute ahead. After that, three planted rings gave nine ring alerts and
+no possible ones.""")
     for i, (hop, part, amt) in enumerate([("A to B", "key A", "900"), ("B to C", "key B", "880"),
                                           ("C to A", "key C", "860")]):
         x = MARGIN + I(0.3) + i * I(4.0)
@@ -279,18 +289,17 @@ alerts and no possible ones.""")
         ["", "outside 7 days back, 1 min ahead: refused"],
     ], size=19, first_col_bold=False)
 
-    # ------------------------------------------------------------------ Javier, 75 s
+    # ------------------------------------------------------------------ Javier, 55 s
     s = frame(prs, next(num), "Ingestion rate, measured", "Kafka is not the bottleneck", notes="""
-JAVIER. How fast is it? We measured it end to end. Our producer got about 5,800 messages
-per second acknowledged with acks all. One consumer books 180 payments per second into
-SurrealDB, and three consumers on the three partitions 276, both committing every message:
-partitions are the unit of parallelism, but the three share one database. The delay from
-the moment a payment happens to the moment it is in the ledger stays in tens of
+JAVIER. How fast is it? On the laptop, the producer got about 5,800 messages per second
+acknowledged with acks all. One consumer books 180 payments per second into SurrealDB, and
+three consumers on the three partitions, 276: partitions are the unit of parallelism, but
+the three share one database. So Kafka is not the bottleneck; the limit is one SurrealDB
+transaction per payment. The delay from a payment happening to the ledger stays in tens of
 milliseconds while the consumer keeps up; at 100 per second a queue starts to form and the
-95th percentile jumps to 377 milliseconds. The limit is one SurrealDB transaction per
-payment, with the double entry, the graph edge and the fraud events inside it. One fix
-mattered more than any other: signing in once with a token instead of sending the password
-on every request took a payment from 15 to 4.7 milliseconds.""")
+95th percentile jumps to 377 milliseconds. One fix mattered most: signing in once with a
+token, instead of sending the password on every request, took a payment from 15 to 4.7
+milliseconds. Xabier ran the test that breaks it.""")
     picture(s, g["ingestion"], y=int(TOP - I(0.2)), max_h=I(2.9))
     grid(s, MARGIN + I(1.3), TOP + I(2.85), [I(2.4), I(2.4), I(2.4), I(2.4)], I(0.48), [
         ["Rate", "p50 delay", "p95 delay", "messages"],
@@ -298,57 +307,75 @@ on every request took a payment from 15 to 4.7 milliseconds.""")
         ["50 msg/s", "13 ms", "34 ms", "1,000"],
         ["100 msg/s", "11 ms", "377 ms", "2,000"],
     ], size=17, first_col_bold=False)
-
-    # ------------------------------------------------------------------ Javier, 70 s
-    s = frame(prs, next(num), "Where it breaks: 400,000 payments",
-              "50,000 customers, 300 msg/s into Kafka, home server", notes="""
-JAVIER. Then we tried to break it: 50,000 customers and 300 payments per second into
-Kafka for 22 minutes on our home server, 400,000 payments. The first thing to break was
-the engine. At about 100,000 payments SurrealDB 3.2.4 stopped answering, right after
-rotating its write-ahead log, and never came back by itself; it matches a known deadlock
-in its storage engine, fixed in SurrealDB 4. Restarting it meant killing it, and that lost
-one payment the database had already acknowledged, another known bug. Our reconcile check
-caught it, because the balances still carried the amount. Kafka, meanwhile, held all
-300,000 waiting messages, so the pipeline itself lost nothing. The test also broke our own
-design: the ring sweep costs 0.29 milliseconds per transfer of the week and passes a minute
-at about 205,000; the burst detector went blind while the queue lagged, which we fixed; and
-reconcile takes 72 seconds.""")
-    grid(s, MARGIN + I(0.3), TOP + I(0.15), [I(3.8), I(8.0)], I(0.68), [
-        ["What broke", "What happened"],
-        ["SurrealDB 3.2.4 engine", "hung at ~100,000 payments after a WAL rotation: matches a known bug"],
-        ["The forced restart", "lost one acknowledged payment (known bug); reconcile caught it"],
-        ["Kafka", "held 300,269 waiting messages: the pipeline lost nothing"],
-        ["Ring sweep (our design)", "0.29 ms per transfer of the week: past 60 s at ~205,000"],
-        ["Burst detector (our bug)", "blind while the queue lagged: 12 of 44 bursts; fixed"],
-        ["fn::reconcile()", "72 s on 900,688 entries: a nightly job, not a live check"],
-    ], size=17, first_col_bold=False, highlight_row=2)
     text(s, MARGIN + I(0.3), TOP + I(5.0), I(11.8), I(0.45),
-         "db/stress/STRESS.md: every number, with its log", size=17, color=MUTED, font=MONO)
+         "MacBook Air M3, Kafka and SurrealDB native, 2026-12-09", size=17, color=MUTED, font=MONO)
 
-    # ------------------------------------------------------------------ Javier, 45 s
+    # ------------------------------------------------------------------ Xabier, 62 s
+    s = frame(prs, next(num), "Where it broke: 400,000 payments",
+              "SurrealDB stopped, Kafka held the queue: 300 msg/s, home server", notes="""
+XABIER. We loaded it on purpose with more than it could take: 50,000 customers and 300
+payments per second for 22 minutes, 400,000 payments, on our home server. This line is the
+consumer lag, the messages waiting in Kafka. Eight minutes in, at about 100,000 payments,
+SurrealDB 3.2.4 stopped answering, right after rotating its write-ahead log. It never came
+back by itself: it stayed like that for 33 minutes, until we restarted it. It matches a
+known deadlock in its storage engine, fixed in the engine version that SurrealDB 4 ships;
+we have not repeated the test there. Meanwhile the producer never noticed, and Kafka held
+300,269 messages. After the restart the consumers continued from their offsets and drained
+them. The restart had to be a kill, and that cost one payment the database had already
+acknowledged, another known engine bug. The reconcile query Javier just ran is what found
+it.""")
+    picture(s, g["stress_lag"], x=int(MARGIN), y=int(TOP - I(0.1)), max_w=I(6.4), max_h=I(4.6))
+    for j, (head, sub, acc) in enumerate([
+            ("SurrealDB 3.2.4", "stopped answering at ~100,000 payments; 33 min until our restart", False),
+            ("Kafka", "held 300,269 waiting messages and lost none", True),
+            ("The forced restart", "lost 1 acknowledged payment; reconcile found it", False)]):
+        box(s, I(7.35), TOP + I(0.1) + j * I(1.45), I(5.35), I(1.2), head, sub=sub, accent=acc, size=20)
+    text(s, MARGIN, TOP + I(4.65), I(12.1), I(0.45),
+         "matches surrealkv #437 and #428 · db/stress/STRESS.md: every number, with its log",
+         size=16, color=MUTED, font=MONO)
+
+    # ------------------------------------------------------------------ Javier, 46 s
+    s = frame(prs, next(num), "The same test, on our own design", "Measured, fixed, or next", notes="""
+JAVIER. The same test also measured our own design. The ring search starts from every
+transfer of the last seven days, and its cost grew in a straight line: 0.29 milliseconds
+per transfer, so it passes its two-second period at about 7,000 transfers and one minute
+at about 205,000. The fix is a design change, an incremental sweep over the new transfers
+only. The burst detector counted the last five minutes from now, not from the payment's own
+time, so with the queue behind it caught 12 of 44 planted bursts; that is fixed and has a
+test. And reconcile takes 72 seconds on 900,000 entries, so it becomes a scheduled job.""")
+    picture(s, g["stress_sweep"], x=int(MARGIN), y=int(TOP - I(0.1)), max_w=I(6.4), max_h=I(4.6))
+    grid(s, I(7.2), TOP + I(0.1), [I(1.75), I(2.25), I(1.55)], I(1.05), [
+        ["What", "Measured", "Status"],
+        ["Ring sweep", "0.29 ms per transfer: 60 s at ~205,000", "next: incremental"],
+        ["Burst detector", "window from now: 12 of 44 while lagging", "fixed, with a test"],
+        ["fn::reconcile()", "72 s on 900,688 entries", "a scheduled job"],
+    ], size=15, first_col_bold=False)
+
+    # ------------------------------------------------------------------ Javier, 52 s
     s = frame(prs, next(num), "Kafka with SurrealDB", "What the pair does well, what it does not", notes="""
 JAVIER. So, Kafka with SurrealDB. The split is clean: Kafka is the durable, ordered,
 replayable transport, and SurrealDB is where a payment becomes true, with the ledger, the
 graph and the rules in one transaction, which is what makes idempotency simple. To scale
-we would add consumers, up to one per partition, and SurrealDB nodes over TiKV; we
-measured only one database, where three consumers gave 276 per second against 180. Adding
-partitions later moves keys, so per-account order would need care during the change. The
-limits: SurrealDB's own Kafka import, Surreal Sync, expects Protobuf and turns each
-message into an upsert on a table, while our messages are JSON and a payment needs a
-function with checks, so the consumer is our own code; live queries only see their node,
-so the bridge runs one per node; and with one broker we show the mechanism, not Kafka's
-own fault tolerance, which needs three brokers and min in-sync replicas of two.""")
+we add consumers, up to one per partition, and SurrealDB nodes over TiKV; we measured only
+one database. The limits: SurrealDB's own Kafka import, Surreal Sync, expects Protobuf and
+turns each message into an upsert, and a payment needs a function with checks, so the
+consumer is our own code. Live queries only see their node, so the bridge runs one per
+node. And with one broker we show the mechanism, not Kafka's fault tolerance, which needs
+three brokers and two in-sync replicas.""")
     for i, (head, items, acc) in enumerate([
-            ("Does well", ["Durable transport + ACID booking", "Idempotency in one transaction",
-                           "Rules react inside the database"], True),
-            ("Limits", ["Kafka import: Protobuf to upserts", "Live queries see one node",
-                        "One broker: mechanism, not HA"], False)]):
+            ("Does well", [("Durable transport + ACID booking", None),
+                           ("Idempotency in one transaction", None),
+                           ("Rules react inside the database", None)], True),
+            ("Limits", [("Kafka import: Protobuf to upserts", "so the consumer is our own code"),
+                        ("Live queries see one node", "so one bridge per node"),
+                        ("One broker: mechanism, not HA", "production: 3 brokers, min.insync.replicas=2")],
+             False)]):
         x = MARGIN + I(0.3) + i * I(6.1)
         box(s, x, TOP + I(0.2), I(5.6), I(0.85), head, accent=acc, size=24)
-        for j, item in enumerate(items):
-            box(s, x, TOP + I(1.35) + j * I(1.05), I(5.6), I(0.85), item, size=20)
+        for j, (item, sub) in enumerate(items):
+            box(s, x, TOP + I(1.3) + j * I(1.2), I(5.6), I(1.0), item, sub=sub, size=20)
 
-    # ------------------------------------------------------------------ Javier, 15 s
+    # ------------------------------------------------------------------ Javier, 12 s
     s = frame(prs, next(num), None, notes="""
 JAVIER. Kafka carries, SurrealDB decides. Everything you saw, the compose, the code and
 every number, is in the public repository and starts with one command. Thank you.
@@ -368,26 +395,29 @@ graph: the transfer edges between its members, in event-time order, 900, 880 and
 money going round and shrinking at each hop. The second checks the ledger: 2,746 payments
 applied through Kafka, 24 accounts frozen by ring alerts, and reconcile, which compares
 every balance with the sum of its ledger entries, finds zero mismatches.""")
-    box(s, MARGIN + I(0.3), TOP + I(0.0), I(11.8), I(0.95),
-        "-- $members: the accounts of the latest mule_ring alert\n"
+    box(s, MARGIN + I(0.3), TOP - I(0.2), I(11.8), I(1.05),
+        "LET $members = (SELECT VALUE detail.rings[0] FROM fraud_alert WHERE kind = 'mule_ring'\n"
+        "    ORDER BY at DESC LIMIT 1)[0].map(|$s| type::record($s));\n"
         "SELECT in AS from, out AS to, amount, at FROM transfer\n"
-        "WHERE in IN $members AND out IN $members ORDER BY at;", font=MONO, size=15, fill=CARD)
-    grid(s, MARGIN + I(0.3), TOP + I(1.0), [I(1.6), I(4.2), I(3.0), I(3.0)], I(0.42), [
+        "WHERE in IN $members AND out IN $members ORDER BY at;", font=MONO, size=13, fill=CARD)
+    grid(s, MARGIN + I(0.3), TOP + I(0.95), [I(1.6), I(4.2), I(3.0), I(3.0)], I(0.36), [
         ["amount", "at", "from", "to"],
         ["900", "2026-12-09T15:32:58.974280Z", "account:c01833", "account:c01834"],
         ["880", "2026-12-09T15:32:58.974366Z", "account:c01834", "account:c01835"],
         ["860", "2026-12-09T15:32:58.974422Z", "account:c01835", "account:c01833"],
     ], size=15, first_col_bold=False)
-    box(s, MARGIN + I(0.3), TOP + I(2.8), I(11.8), I(0.7),
-        "RETURN { frozen_accounts: count(...), messages_applied: count(...),\n"
-        "         reconcile_mismatches: count(fn::reconcile()), ... };",
-        font=MONO, size=15, fill=CARD)
-    grid(s, MARGIN + I(0.3), TOP + I(3.6), [I(5.0), I(3.0)], I(0.4), [
-        ["field", "value"],
+    box(s, MARGIN + I(0.3), TOP + I(2.5), I(11.8), I(1.2),
+        "RETURN { frozen_accounts: count(SELECT id FROM account WHERE frozen_at != NONE),\n"
+        "  messages_applied: count(SELECT id FROM stream_msg WHERE status = 'done'),\n"
+        "  reconcile_mismatches: count(fn::reconcile()),\n"
+        "  money_in_customer_accounts: math::sum(SELECT VALUE balance FROM account WHERE kind = 'customer') };",
+        font=MONO, size=13, fill=CARD)
+    grid(s, MARGIN + I(0.3), TOP + I(3.8), [I(5.0), I(3.0)], I(0.33), [
         ["messages_applied", "2746"],
         ["frozen_accounts", "24"],
         ["reconcile_mismatches", "0"],
-    ], size=15, first_col_bold=False)
+        ["money_in_customer_accounts", "4059625.60"],
+    ], header=False, size=13, first_col_bold=False)
 
     out = HERE / "dominican-express-kafka.pptx"
     prs.save(out)
