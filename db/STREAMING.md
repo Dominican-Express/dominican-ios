@@ -1,5 +1,7 @@
 # Streaming with Kafka: real-time payments into SurrealDB
 
+Dominican Express: Xabier Ariznabarreta, Jorge Pérez and Javier Pérez.
+
 Project II of Advanced Databases. This extends our SurrealDB bank (the rest of
 `db/`) with a real-time ingestion pipeline: payments arrive continuously
 through Apache Kafka in KRaft mode, a consumer writes each one into SurrealDB
@@ -19,6 +21,10 @@ docker compose run --rm queries     # check the data in the database
 docker compose run --rm test        # the consumer crash test (section 2)
 docker compose down -v              # stop and delete everything
 ```
+
+From the submitted zip instead of `git clone`: unzip it and `cd db`; the rest
+is the same. The zip keeps `db/` as its top folder, so the paths in this guide
+do not change.
 
 Contents:
 1. [Selected use case](#1-selected-use-case)
@@ -222,8 +228,8 @@ heap it reserves), SurrealDB 265 MB and each Python service under 40 MB.
 Nothing else: Python, Kafka and SurrealDB all run in containers.
 
 ```sh
-git clone https://github.com/Dominican-Express/dominican-ios.git
-cd dominican-ios/db
+git clone https://github.com/Dominican-Express/dominican-ios.git   # or unzip the submission
+cd dominican-ios/db                                                # (from the zip: cd db)
 docker compose up -d --build
 ```
 
@@ -241,6 +247,18 @@ images):
 4. **The consumer, the bridge and the dashboard start**, and then **the
    producer**, which sends 10 payments per second and plants a money-mule ring
    and a burst of charges every 30 seconds.
+
+The same start, one step at a time, if you want to see each part come up:
+
+```sh
+docker compose up -d kafka surrealdb          # 1 and 2: wait until both are healthy
+docker compose up init                        # 3: prints what it loaded, exits 0
+docker compose up -d consumer bridge dashboard
+docker compose up -d producer                 # 4: the stream starts
+```
+
+In the third command Compose runs `init` again, because the consumer depends on
+it; it finds the database loaded and keeps it (`already loaded, kept as it is`).
 
 Watch it work:
 
@@ -467,9 +485,9 @@ would split the alerts between them (a work queue).
 |---|---|---|
 | `KAFKA_BOOTSTRAP` | `kafka:29092` / `127.0.0.1:9092` | all Kafka clients |
 | `KAFKA_PAYMENTS`, `KAFKA_ALERTS`, `KAFKA_DLQ` | `payments`, `fraud-alerts`, `payments-dlq` | producer, consumer, bridge |
-| `KAFKA_PARTITIONS` | 3 | `stream_init.py` |
+| `KAFKA_PARTITIONS` | 3 | `stream_init.py`, `stream_bench.py` |
 | `SURREAL_URL` | `http://surrealdb:8000` / `http://127.0.0.1:8099` | consumer, init, queries, bench |
-| `SURREAL_WS` | `ws://surrealdb:8000/rpc` | bridge (comma separated for several nodes) |
+| `SURREAL_WS` | `ws://surrealdb:8000/rpc` / `ws://127.0.0.1:8099/rpc` | bridge (comma separated for several nodes) |
 | `SURREAL_NS`, `SURREAL_DB` | `dx`, `stream` | all |
 | `SURREAL_USER`, `SURREAL_PASS` | `root`, `root` (demo only) | all |
 | `CUSTOMERS`, `RATE`, `FRAUD_EVERY` | 2000, 10, 30 | compose and `demo.sh` |
@@ -480,6 +498,8 @@ Run them all with `docker compose run --rm queries` (or
 `demo.sh stream-queries`), or paste them into Surrealist. Output below is from
 the server run of 2026-12-09, after about ten minutes of traffic. Query 1 looks
 at the last 10 minutes, so it is empty if the producer has been stopped longer.
+Query 5 needs a ring alert: in the first 30 seconds or so there is none yet, so
+`stream_queries.py` prints `(no rows)` and Surrealist shows an error for its `LET`.
 
 **1. What came in through Kafka, minute by minute, and how late.** Event time
 against the time the ledger booked it: the end-to-end delay of the pipeline.
