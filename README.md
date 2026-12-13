@@ -11,7 +11,7 @@
   <img src="https://img.shields.io/badge/SurrealDB-3.2.4-2b2b2b?style=flat-square" alt="SurrealDB 3.2.4">
   <img src="https://img.shields.io/badge/Kafka-3.9.1_KRaft-2b2b2b?style=flat-square" alt="Kafka 3.9.1 in KRaft mode">
   <img src="https://img.shields.io/badge/Swift_6-iOS_26-2b2b2b?style=flat-square" alt="Swift 6, iOS 26">
-  <a href="db/LICENSE"><img src="https://img.shields.io/badge/db%2F_license-MIT-2b2b2b?style=flat-square" alt="MIT licence for db/"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-2b2b2b?style=flat-square" alt="MIT licence"></a>
 </p>
 
 <p align="center">
@@ -215,5 +215,5 @@ Javier Pérez.
 
 ## Licence
 
-The database code in `db/` is under the MIT licence ([db/LICENSE](db/LICENSE)). The IBM data sample
-in `db/data/ibm-aml/` is under CDLA-Sharing-1.0, the same licence as its source.
+[MIT](LICENSE). The IBM data sample in `db/data/ibm-aml/` keeps the licence of its source,
+CDLA-Sharing-1.0 ([its licence file](db/data/ibm-aml/LICENSE-CDLA-Sharing-1.0.txt)).
