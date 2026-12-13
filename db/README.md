@@ -8,7 +8,7 @@ server: the iOS app and the web talk to the database directly.
 
 University project (Advanced Databases, UFV). The database is the deliverable.
 
-**Project II (Kafka):** payments streamed through Apache Kafka (KRaft) into this
+Project II (Kafka): payments streamed through Apache Kafka (KRaft) into this
 database, all in Docker: start with [STREAMING.md](STREAMING.md)
 (`docker compose up -d --build` in this folder).
 
