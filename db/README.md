@@ -8,6 +8,10 @@ server: the iOS app and the web talk to the database directly.
 
 University project (Advanced Databases, UFV). The database is the deliverable.
 
+**Project II (Kafka):** payments streamed through Apache Kafka (KRaft) into this
+database, all in Docker: start with [STREAMING.md](STREAMING.md)
+(`docker compose up -d --build` in this folder).
+
 ## Start in four commands
 
 ```sh
@@ -49,8 +53,13 @@ db/
 │   ├── 07_api.surql        HTTP endpoints inside the database (DEFINE API)
 │   ├── 08_cards.surql      card payments, limits, notifications
 │   ├── 09_time_travel.surql investigate an alert as it was (versioned storage)
-│   └── 10_controls.surql   freeze, nothing is deleted, audit trail
-├── demo/                   demo script, tests, red teams, benchmarks, IBM tools, Python client
+│   ├── 10_controls.surql   freeze, nothing is deleted, audit trail
+│   └── 11_stream.surql     Project II: fn::stream_apply, the entry point for Kafka payments
+├── docker-compose.yml      Project II: Kafka (KRaft), SurrealDB and the streaming pipeline
+├── stream/                 Project II: Dockerfile and Kafka settings for the pipeline
+├── stress/                 Project II: the 400,000-payment load test, see stress/STRESS.md
+├── demo/                   demo script, tests, red teams, benchmarks, IBM tools, Python client;
+│                           stream_*.py, alert_bridge.py and alert_feed.py are Project II
 ├── cluster/                local TiKV cluster (cluster.sh, tikv.toml), see CLUSTER.md
 └── data/ibm-aml/           4.8 MB sample of IBM's AML dataset (CDLA-Sharing-1.0)
 ```

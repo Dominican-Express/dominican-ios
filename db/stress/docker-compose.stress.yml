@@ -10,7 +10,7 @@
 # - Consumidores sin barrido de anillos (--sweep 0) y sin una línea por pago
 #   (--quiet; las estadísticas de --stats se siguen imprimiendo): se mide la
 #   capacidad frente al tamaño de la base. El barrido se mide aparte
-#   (stress/sweep_curve.py).
+#   (stress/bench_db.py sweep).
 # - Productor con duración fija y sin reinicio: deja de producir solo.
 #   STRESS_RATE x STRESS_SECONDS es el número de pagos.
 
