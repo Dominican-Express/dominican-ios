@@ -1,4 +1,32 @@
-# Dominican Express
+<p align="center"><img src="Project/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon.png" width="128" alt="The Dominican Express app icon"></p>
+
+<h1 align="center">Dominican Express</h1>
+
+<p align="center">
+  <b>A bank built inside SurrealDB</b><br>
+  Ledger, graph, permissions, API and fraud detection in the database itself,<br>with payments streamed in through Kafka.
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/SurrealDB-3.2.4-2b2b2b?style=flat-square" alt="SurrealDB 3.2.4">
+  <img src="https://img.shields.io/badge/Kafka-3.9.1_KRaft-2b2b2b?style=flat-square" alt="Kafka 3.9.1 in KRaft mode">
+  <img src="https://img.shields.io/badge/Swift_6-iOS_26-2b2b2b?style=flat-square" alt="Swift 6, iOS 26">
+  <a href="db/LICENSE"><img src="https://img.shields.io/badge/db%2F_license-MIT-2b2b2b?style=flat-square" alt="MIT licence for db/"></a>
+</p>
+
+<p align="center">
+  <a href="#the-path-of-a-request">Architecture</a>&emsp;&emsp;
+  <a href="#fraud-live">Fraud</a>&emsp;&emsp;
+  <a href="#streaming-with-kafka">Kafka</a>&emsp;&emsp;
+  <a href="#how-results-are-verified">Results</a>&emsp;&emsp;
+  <a href="#usage">Usage</a>&emsp;&emsp;
+  <a href="#the-ios-app">iOS app</a>
+</p>
+
+<p align="center">
+  <img src="docs/demo.gif" width="880" alt="A mule ring forms and six fraud alerts arrive on their own in Surrealist, over a live query">
+</p>
+<p align="center"><sub>A mule ring forms and six fraud alerts arrive on their own in Surrealist, over a live query.</sub></p>
 
 A digital bank whose whole backend lives inside SurrealDB 3.2.4: accounts, an append-only ledger,
 transfers and Bizum, cards, per-customer permissions, an HTTP API, fraud detection with a live
@@ -8,17 +36,22 @@ Built for the Advanced Databases course at Universidad Francisco de Vitoria (UFV
 the deliverable; a native iOS app talks to it through a load balancer, and the same schema runs on
 one node or on a three-store TiKV cluster.
 
-![A mule ring forms and six fraud alerts arrive on their own in Surrealist, over a live query](docs/demo.gif)
+| | Project | What it adds | Start with |
+|---|---|---|---|
+| I | The bank in SurrealDB | ledger, graph, permissions, API, fraud detection, cluster | [db/README.md](db/README.md) |
+| II | Real-time payments through Kafka | Kafka in KRaft mode, payments in, fraud alerts out, all in Docker | [db/STREAMING.md](db/STREAMING.md) |
 
-The demo is two videos: [part one](presentation/assets/video/demo.mp4) (4:40, with live alerts, a
-node and a storage leader killed during payments, and the Python SDK) and
+The demo of the first project is two videos: [part one](presentation/assets/video/demo.mp4) (4:40,
+with live alerts, a node and a storage leader killed during payments, and the Python SDK) and
 [part two](presentation/assets/video/demo2.mp4) (5:17, with the data model, a concurrency race,
 permissions and IBM's dataset). The slides are in
 [presentation/dominican-express.pptx](presentation/dominican-express.pptx).
 
 ## The path of a request
 
-![The app, HAProxy, two stateless SurrealDB nodes, PD and three TiKV stores](docs/figures/architecture.png)
+<p align="center">
+  <img src="docs/figures/architecture.png" width="880" alt="The app, HAProxy, two stateless SurrealDB nodes, PD and three TiKV stores">
+</p>
 
 The app signs in with the customer's own token and calls the database's HTTP API through HAProxy.
 The SurrealDB nodes keep no state, so any of them can answer, because permissions, functions and the
@@ -27,21 +60,28 @@ once two of them have it.
 
 ## Fraud, live
 
-![The real transfer graph of the volume database, with the rings in violet](docs/figures/graph.png)
+<p align="center">
+  <img src="docs/figures/graph.png" width="600" alt="The real transfer graph of the volume database, with the rings in violet">
+</p>
+<p align="center"><sub>The real transfer graph of the <code>volume</code> database, with the rings in violet.</sub></p>
 
 Rings, shared devices, structuring and impossible travel are found by the database itself. Alerts
 are pushed to whoever listens (a `LIVE SELECT`), and an event responds in proportion: ring
 accounts are frozen, while a split withdrawal only goes to review. A suspect who tries to erase
 the trail is blocked, and the attempt is audited by an event that no path can skip.
 
-![Laundering cycles found on IBM's dataset, and the prefilter](docs/figures/ibm.png)
+<p align="center">
+  <img src="docs/figures/ibm.png" width="880" alt="Laundering cycles found on IBM's dataset, and the prefilter">
+</p>
 
 The detector is checked on data we did not make: IBM's public anti-money-laundering set, calibrated
 on one part and measured on a held-out one.
 
 ## Consistency under a race
 
-![0 of 20 overdrafts with fn::transfer, 11 to 16 of 20 with an unsafe variant](docs/figures/race.png)
+<p align="center">
+  <img src="docs/figures/race.png" width="880" alt="0 of 20 overdrafts with fn::transfer, 11 to 16 of 20 with an unsafe variant">
+</p>
 
 Ten simultaneous transfers of the whole balance, twenty rounds. The real transfer function updates a
 stored balance, so concurrent transfers conflict on it and only one wins; it has never overdrawn. A
@@ -49,7 +89,9 @@ control variant that only sums the ledger has nothing to conflict on, and overdr
 
 ## Surviving failures
 
-![40 writes through HAProxy while node A dies, and while the TiKV leader dies](docs/figures/failover.png)
+<p align="center">
+  <img src="docs/figures/failover.png" width="880" alt="40 writes through HAProxy while node A dies, and while the TiKV leader dies">
+</p>
 
 These figures come from the recorded demo. When a SurrealDB node dies, HAProxy takes it out after
 two failed checks and every write lands on the other node, with no errors. When a storage leader
@@ -58,6 +100,11 @@ the final count is exactly the writes that answered OK. The health check asks `/
 `/health`; with `/health`, a storage election took both nodes out and 22 of 40 writes failed.
 
 ## Streaming with Kafka
+
+<p align="center">
+  <a href="presentation/assets/video/kafka-demo.mp4"><img src="presentation/assets/video/kafka-poster.png" width="880" alt="The Kafka demo: the consumer, the dashboard, the producer and the bridge in four terminals, at the first ring"></a>
+</p>
+<p align="center"><sub>The Kafka demo, 4:06, recorded on our laptop. Click the image to open the <a href="presentation/assets/video/kafka-demo.mp4">MP4</a>.</sub></p>
 
 Payments from outside the app (card network, other banks) arrive on a Kafka
 topic keyed by account, and a consumer applies them in SurrealDB, recording
@@ -71,16 +118,16 @@ dashboard) starts with `cd db && docker compose up -d --build`; measured, one
 consumer books about 180 payments per second, 10 to 30 ms after they happen
 ([db/STREAMING.md](db/STREAMING.md)).
 
-[![The Kafka demo: the consumer, the dashboard, the producer and the bridge in four terminals, at the first ring](presentation/assets/video/kafka-poster.png)](presentation/assets/video/kafka-demo.mp4)
-
-The [Kafka demo video](presentation/assets/video/kafka-demo.mp4) (4:06, recorded on our laptop)
-shows the pipeline running: payments landing in SurrealDB, a planted ring found and its alerts
-reaching the dashboard through Kafka, a frozen account refused, the consumer stopped with Ctrl-C and
-resuming from its committed offset, and the queries at the end, with zero ledger mismatches.
+The video shows the pipeline running: payments landing in SurrealDB, a planted ring found and its
+alerts reaching the dashboard through Kafka, a frozen account refused, the consumer stopped with
+Ctrl-C and resuming from its committed offset, and the queries at the end, with zero ledger
+mismatches.
 
 ## How results are verified
 
-![Every suite also run against code broken on purpose: 86 of 86 breaks caught](docs/figures/redteam.png)
+<p align="center">
+  <img src="docs/figures/redteam.png" width="880" alt="Every suite also run against code broken on purpose: 86 of 86 breaks caught">
+</p>
 
 Each suite is also run against the code broken on purpose, so every test has been seen failing,
 and every break is caught.
@@ -107,9 +154,20 @@ git clone https://github.com/Dominican-Express/dominican-ios.git && cd dominican
 ./db/demo/test_all.sh --quick     # the 6 test suites: expect ALL PASSED
 ./db/demo/demo.sh stage           # a clean bank for the live demo, then attack and coverup
 ./db/demo/demo.sh cluster-up      # HAProxy :8100, two SurrealDB nodes, PD, three TiKV
-./db/demo/demo.sh kafka-up        # Kafka :9092 for the streaming demo (db/STREAMING.md)
-(cd db && docker compose up -d --build)   # or the streaming pipeline in Docker, Kafka in KRaft mode
 ```
+
+The Kafka pipeline needs only Docker with Compose v2:
+
+```sh
+cd db && docker compose up -d --build   # Kafka in KRaft mode, SurrealDB and the whole pipeline
+docker compose run --rm queries         # check the data in the database
+```
+
+Without Docker, `./db/demo/demo.sh kafka-up` starts Kafka on :9092 for the same demo
+([db/STREAMING.md](db/STREAMING.md)).
+
+<details>
+<summary><b>All the documents</b></summary>
 
 Start with [db/README.md](db/README.md).
 
@@ -125,29 +183,32 @@ Start with [db/README.md](db/README.md).
 | [db/STREAMING.md](db/STREAMING.md) | Kafka: payments in, fraud alerts out |
 | [db/APP_INTEGRATION.md](db/APP_INTEGRATION.md) | How the app talks to the database |
 
+</details>
+
 ## The iOS app
 
-<p>
+<p align="center">
   <img src="docs/screenshots/home.png" width="230" alt="Home screen">
+  &emsp;
   <img src="docs/screenshots/cards.png" width="230" alt="Cards screen">
 </p>
 
 SwiftUI (MVVM, async/await, Swift 6, iOS 26+), with the eight screens of the design reference. It
 starts on mock data; with four launch arguments it signs in to the database and pays for real
 ([db/APP_INTEGRATION.md](db/APP_INTEGRATION.md)). Open `DominicanExpress.xcodeproj`, choose the
-**DominicanExpress** scheme and a simulator, and press Cmd+R. Tests: `./scripts/test.sh`.
+`DominicanExpress` scheme and a simulator, and press Cmd+R. Tests: `./scripts/test.sh`.
 
 ## Repository
 
 | | |
 |---|---|
-| `db/` | schema, functions, API, detector, demo scripts, tests, cluster and documents |
+| `db/` | schema, functions, API, detector, demo scripts, tests, cluster, the Kafka pipeline and documents |
 | `Project/` | the iOS app: features, design system, the mock and the SurrealDB repositories |
 | `Tests/` | Swift Testing and XCUITest |
 | `presentation/` | the slides, generated by `build.py` and `build_kafka.py`, and the demo videos |
 | `docs/figures/` | `figures.py` draws the figures in this README |
 
-## Notes
+## Team
 
 Course project by Xabier Ariznabarreta (database and architecture), Jorge Pérez (iOS app) and
 Javier Pérez.
