@@ -210,8 +210,8 @@ starts on mock data; with four launch arguments it signs in to the database and 
 
 ## Team
 
-Course project by Xabier Ariznabarreta (database and architecture), Jorge Pérez (iOS app) and
-Javier Pérez.
+Built and maintained by [Xabier Ariznabarreta](https://github.com/Xabilimon1) (database,
+architecture and the Kafka pipeline). Course project with Jorge Pérez (iOS app) and Javier Pérez.
 
 ## Licence
 
