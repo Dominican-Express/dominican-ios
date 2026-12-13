@@ -47,32 +47,32 @@ the fraud rules fire, every analyst's screen has to hear about it.
 
 So the pipeline has two directions:
 
-- **In:** external payments, topic `payments` → consumer → SurrealDB ledger.
-- **Out:** fraud alerts raised inside SurrealDB → topic `fraud-alerts` →
+- In: external payments, topic `payments` → consumer → SurrealDB ledger.
+- Out: fraud alerts raised inside SurrealDB → topic `fraud-alerts` →
   dashboards that never touch the database.
 
-SurrealDB stays the source of truth. Kafka carries messages in and out; it
-never decides whether a payment is valid.
+SurrealDB is still the source of truth: Kafka only moves the messages, and the
+checks on each payment are done in the database.
 
 ### Why SurrealDB is a good fit for this streaming workload
 
-- **Each message becomes a real transaction.** A payment is not one row: it is
+- Each message becomes a real transaction. A payment is not one row: it is
   a ledger entry pair (double entry), two balance updates, a graph edge between
   the two accounts and the record that marks the message as applied. SurrealDB
   does all of it atomically, so a crash can never leave a payment half booked
   (section 2, delivery).
-- **The data arrives as a graph and is queried as a graph.** Every payment is a
+- The data arrives as a graph and is queried as a graph. Every payment is a
   `transfer` edge between two accounts. Money-mule rings are cycles in that
   graph, and SurrealDB finds them by traversing the same data the consumer
   writes, with no export to a separate graph database.
-- **Rules react per message, inside the database.** Burst and impossible-travel
+- Rules react per message, inside the database. Burst and impossible-travel
   detectors are `DEFINE EVENT`s that run in the payment's own transaction, and
   a frozen account refuses the next payment in the same place where it is
   booked.
-- **It can push changes out.** `LIVE SELECT` streams new alerts to the bridge
+- It can push changes out. `LIVE SELECT` streams new alerts to the bridge
   that publishes them on Kafka.
-- **One engine.** Document, graph, relational and real-time features in one
-  process: the streaming layer adds Kafka and nothing else.
+- Everything is in one database (documents, graph, live queries), so for
+  streaming we only had to add Kafka.
 
 ### Why Kafka and not Redis Streams
 
@@ -89,11 +89,11 @@ What separates them is what happens to a message after it is written
 | Duplicates from the producer | Idempotent producer: the broker drops a retried copy | Not built in |
 | Cost | A JVM process: about 340 MB natively, 614 MB in our container | Very light, often already there as a cache |
 
-We chose Kafka for three reasons, all about money: an accepted payment cannot
-disappear, the stream is a log we can read again (like our ledger, where
-nothing is deleted), and order per account has to hold while many accounts are
-processed in parallel. Redis is the right tool for a cache, rate limiting or
-short-lived notifications; we needed none of those.
+We chose Kafka because an accepted payment must not be lost, because we want to
+be able to read the stream again (as with our ledger, where nothing is
+deleted), and because we need the order per account while many accounts are
+processed in parallel. Redis would be a better fit for a cache, rate limiting
+or short-lived notifications, which is not our case.
 
 ## 2. System architecture
 
@@ -166,10 +166,10 @@ Docker.
 - `amount` is text, not a JSON number: a JSON number is a float and money is
   not. The consumer accepts up to 9 digits and 2 decimals, ASCII only.
 - `kind` is `transfer`, `bizum` or `payroll`, what can arrive from outside.
-- `at` is the **event time**, when the payment happened, in UTC with
+- `at` is the event time, when the payment happened, in UTC with
   microseconds. It is what goes into the ledger (section 6 explains why).
 
-**Why the source account is the key.** Kafka sends all messages with the same
+We use the source account as the key because Kafka sends all messages with the same
 key to the same partition and keeps them in order inside it. So the payments of
 one account are applied in the order they were made, while different accounts
 are spread over the partitions and processed in parallel. Order across
@@ -182,12 +182,12 @@ off so that a misspelt topic name fails instead of silently creating a new one.
 
 There are two hops, each with its own guarantee.
 
-**Producer to Kafka.** `acks=all` and the idempotent producer: if the broker's
+From the producer to Kafka we use `acks=all` and the idempotent producer: if the broker's
 reply is lost and the producer retries, the broker drops the copy. With one
 broker `acks=all` waits for that broker only; with three and
 `min.insync.replicas=2` it would wait for two.
 
-**Kafka to SurrealDB.** Kafka delivers at least once. The consumer applies the
+From Kafka to SurrealDB, delivery is at least once. The consumer applies the
 payment first and commits the offset only after SurrealDB answers OK. If it
 dies in between, Kafka delivers the message again, and `fn::stream_apply`
 recognises it: the message id is stored in `stream_msg` in the same
@@ -195,12 +195,12 @@ transaction as the payment, so the second copy finds the record and does not
 pay. At least once plus an idempotent write gives each payment exactly one
 effect.
 
-**Malformed messages** (not JSON, a missing field, an amount like `1.`, an
+Malformed messages (not JSON, a missing field, an amount like `1.`, an
 unknown kind, a bad timestamp) go to `payments-dlq` with the reason in a header,
 and their offset is committed. Otherwise Kafka would hand the same message back
 after every restart and the partition would be stuck behind it forever.
 
-**Proved by `demo.sh stream-test`** or `docker compose run --rm test` (about
+We test this with `demo.sh stream-test` or `docker compose run --rm test` (about
 1 min): 2 malformed messages and 60
 payments, the consumer killed at message 25 at the worst moment for each mode,
 then started again until the topic is empty.
@@ -236,16 +236,16 @@ docker compose up -d --build
 What happens, in order (about a minute the first time, most of it pulling
 images):
 
-1. **Kafka starts in KRaft mode.** Service `kafka`, no Zookeeper container. It
+1. Kafka starts in KRaft mode. Service `kafka`, no Zookeeper container. It
    is healthy when `kafka-topics.sh --list` answers.
-2. **SurrealDB starts.** Service `surrealdb`, with versioned SurrealKV storage.
-3. **`init` loads the database and creates the topics**, then exits with code
+2. SurrealDB starts. Service `surrealdb`, with versioned SurrealKV storage.
+3. `init` loads the database and creates the topics, then exits with code
    0: schema (`schema/*.surql`), the 5 demo customers, 2,000 synthetic
    customers with 2,000 EUR each, and `payments`, `fraud-alerts` and
    `payments-dlq` with 3 partitions each. If the database already exists
    (a second `up`), it keeps it and only creates missing topics.
-4. **The consumer, the bridge and the dashboard start**, and then **the
-   producer**, which sends 10 payments per second and plants a money-mule ring
+4. The consumer, the bridge and the dashboard start, and then the
+   producer, which sends 10 payments per second and plants a money-mule ring
    and a burst of charges every 30 seconds.
 
 The same start, one step at a time, if you want to see each part come up:
@@ -295,7 +295,7 @@ out with the command above):
 docker compose up -d --scale consumer=3
 ```
 
-**Verify that the data is in the database:**
+To check that the data is in the database:
 
 ```sh
 docker compose run --rm queries      # the six queries of section 5
@@ -414,14 +414,14 @@ as key.
 
 For each message:
 
-1. **Parse** (`stream_common.parse`): JSON object, `id`, `from` and `to` as
+1. Parse (`stream_common.parse`): JSON object, `id`, `from` and `to` as
    short keys, amount as text, a known kind, an ISO timestamp. Anything else
    goes to `payments-dlq` and the offset is committed.
-2. **Apply**: one HTTP request, `RETURN fn::stream_apply(id, from, to, amount,
+2. Apply: one HTTP request, `RETURN fn::stream_apply(id, from, to, amount,
    kind, source, at)`. A write conflict (two payments into the same account at
    the same instant) is retried with backoff; it is safe because the function
    is idempotent.
-3. **Commit** the offset after the OK, or every N messages with
+3. Commit the offset after the OK, or every N messages with
    `--commit-every N`. On a crash Kafka then repeats at most N messages, and
    the function drops them. Pending offsets are also committed when the group
    takes partitions away (`on_revoke`) and on Ctrl-C.
@@ -501,7 +501,7 @@ at the last 10 minutes, so it is empty if the producer has been stopped longer.
 Query 5 needs a ring alert: in the first 30 seconds or so there is none yet, so
 `stream_queries.py` prints `(no rows)` and Surrealist shows an error for its `LET`.
 
-**1. What came in through Kafka, minute by minute, and how late.** Event time
+1. What came in through Kafka, minute by minute, and how late. Event time
 against the time the ledger booked it: the end-to-end delay of the pipeline.
 
 ```surql
@@ -526,7 +526,7 @@ About 620 messages a minute is the producer's 10 per second. The delay growing
 to 454 ms and then dropping to 17 ms is the ring sweep leaving the consumer's
 loop at 15:34 (section 6, difficulties).
 
-**2. Why payments were refused.**
+2. Why payments were refused.
 
 ```surql
 SELECT reason, count() AS messages FROM stream_msg
@@ -540,7 +540,7 @@ messages  reason
 The member of a detected ring that tried to pay 500 EUR out after its account
 was frozen.
 
-**3. Alerts raised by the stream, by kind.**
+3. Alerts raised by the stream, by kind.
 
 ```surql
 SELECT kind, count() AS alerts FROM fraud_alert GROUP BY kind ORDER BY alerts DESC;
@@ -556,7 +556,7 @@ were 8; the other velocity alerts came from payers reused across two producer
 restarts in those minutes (the wait between payments lives in the producer's
 memory), a known limit of the generator, not of the detector.
 
-**4. Accounts frozen by a ring alert.**
+4. Accounts frozen by a ring alert.
 
 ```surql
 SELECT id AS account, frozen_at, frozen_by.kind AS because FROM account
@@ -571,7 +571,7 @@ account:c01832  mule_ring  2026-12-09T15:32:29.913780591Z
 ...
 ```
 
-**5. The money path of the latest ring, over the graph.** The alert lists the
+5. The money path of the latest ring, over the graph. The alert lists the
 ring's members; their `transfer` edges, in event-time order, show the money
 going round and shrinking at each hop.
 
@@ -588,7 +588,7 @@ amount  at                           from            to
 860     2026-12-09T15:32:58.974422Z  account:c01835  account:c01833
 ```
 
-**6. The ledger still balances.**
+6. The ledger still balances.
 
 ```surql
 RETURN {
@@ -614,46 +614,46 @@ payment was booked twice or half.
 
 ### Difficulties encountered
 
-- **Docker was not where we thought.** On our MacBook the `docker` command
+- Docker was not where we thought. On our MacBook the `docker` command
   talked to a home server, not to a local engine, so the first Kafka container
   ended up on another machine and the laptop got `Broker transport failure`.
   We ran Kafka natively first (3.9.1, because 4.x needs Java 17 and we had
   Java 11) and then wrote the compose and tested it on a clean server.
-- **One bad message blocked a whole partition.** Without a dead-letter topic a
+- One bad message blocked a whole partition. Without a dead-letter topic a
   malformed message made the consumer stop, and on restart Kafka handed back
   the same message. `payments-dlq` fixed it; the crash test was then run against
   the old consumer (0 of 60 applied, stuck) to prove the test sees it.
-- **Kafka orders inside a partition, not across.** The three hops of a ring
+- Kafka orders inside a partition, not across. The three hops of a ring
   leave from three different accounts, so they travel in three partitions. In
   the first continuous run they were applied out of order: the last hop was
   booked 17 ms before the first, the detector saw the amount go up instead of
   down and only raised a "possible ring". Fixed by carrying the event time in
   the message and booking the payment at that time, bounded to 7 days back and
   one minute ahead so no outside sender can rewrite history (decision 24).
-- **Authentication cost more than the payment.** Each payment took 15 ms, and a
+- Authentication cost more than the payment. Each payment took 15 ms, and a
   plain `RETURN 1` took 10.7 ms: with Basic authentication SurrealDB verifies
   the root password with argon2 on every request. Signing in once and using the
   token brought a payment down to 4.7 ms, three times the throughput.
-- **A consumer group waits before it rebalances.** After a crash the second run
+- A consumer group waits before it rebalances. After a crash the second run
   applied nothing for a while: the group waits `session.timeout.ms` before
   giving the dead consumer's partitions to someone else. We lowered it to 6 s
   and start the idle clock when partitions are assigned.
-- **The ring sweep blocked the payments.** It first ran inside the consumer's
+- The ring sweep blocked the payments. It first ran inside the consumer's
   loop. On the server, with 3,044 transfers, one sweep took 1.4 s and ran every
   2 s, so the consumer was waiting most of the time: the average delay rose
   from 44 ms to 336 ms in five minutes. Now it runs in its own thread with its
   own connection, and the delay dropped to 17 ms while a sweep took 2.3 s
   beside it. The sweep still grows with the week's transfers; the next step
   would be an incremental sweep over the new transfers only.
-- **Live queries do not cross nodes and can lose events**, which is why alerts
+- Live queries do not cross nodes and can lose events, which is why alerts
   leave through a bridge per node and Kafka, not straight from `LIVE SELECT`.
-- **Our own review found more.** An impossible date such as February 30 passed
+- Our own review found more. An impossible date such as February 30 passed
   our format check, SurrealDB refused to cast it, and the consumer stopped on
   that message forever: now the parser checks the calendar and the message goes
   to the dead-letter topic (the crash test sends one). The first compose kept
   Kafka's log inside the container, and `init` wiped the database on every
   start; both fixed.
-- **An engine bug with timestamps.** With an index, SurrealDB 3.2.4 orders a
+- An engine bug with timestamps. With an index, SurrealDB 3.2.4 orders a
   datetime without fraction after one with a fraction in the same second
   (decision 23). The producer always writes microseconds, even when they are
   zero.
@@ -662,14 +662,14 @@ payment was booked twice or half.
 
 Strengths:
 
-- The split of work is clean: Kafka is the durable, replayable, ordered
-  transport; SurrealDB is where a payment becomes true, with the ledger, the
-  graph and the rules in one transaction.
+- Each part does one job: Kafka stores the messages in order and lets us read
+  them again, and SurrealDB checks and books each payment, with the ledger,
+  the graph and the rules in one transaction.
 - Idempotency is easy to get right because the message record and the payment
   commit together. No distributed transaction between Kafka and the database
   is needed: at least once plus an idempotent write is enough.
-- The database reacts to the stream by itself (events in the transaction, ring
-  sweep over the graph) and pushes its conclusions back out (`LIVE SELECT`).
+- The fraud rules run inside the database (events in the same transaction and
+  the ring sweep over the graph), and the alerts go back out with `LIVE SELECT`.
 
 Limitations:
 
@@ -685,7 +685,7 @@ Limitations:
 
 ### Scalability, consistency, performance and ingestion rate
 
-**Ingestion rate, measured** with `demo.sh stream-bench` (local, native) and
+We measured the ingestion rate with `demo.sh stream-bench` (local, native) and
 `docker compose run --rm bench` (server, Docker). Capacity is how fast a backlog
 already in the topic is drained, from the first message applied to the last;
 delay is event time to ledger at a fixed rate with one consumer. The ring sweep
@@ -733,38 +733,38 @@ computation (functions, validation, the fraud events). So one consumer there
 keeps up with 10 payments per second and falls behind at 50, where the queue
 grows for the whole run and the delay reaches seconds.
 
-What the numbers say:
+What we take from these numbers:
 
-- **Kafka is not the bottleneck.** The producer gets about 5,800 messages per
+- Kafka is not the bottleneck. The producer gets about 5,800 messages per
   second acknowledged by the broker with `acks=all`; one consumer applies about
   180. The limit is one SurrealDB transaction per payment: ledger double entry,
   balances, graph edge, the message record and the fraud events, 4.7 ms in all.
-- **Partitions are the unit of parallelism.** Three consumers on three
+- Partitions are the unit of parallelism. Three consumers on three
   partitions drain the backlog faster than one (about 60 % on the laptop, three
   to five times on the server, where the CPU had idle cores), not linearly:
   they share one database, and payments into the same account conflict and
   retry.
-- **Committing offsets in batches did not help measurably.** The commit is
+- Committing offsets in batches did not help measurably. The commit is
   cheap next to the transaction. On the laptop the two one-consumer numbers
   cross, and on the server, measured in reverse order, the first run is always
   the fastest: the database grows between measurements, and that weighs more
   than the commit.
-- **Delay stays in tens of milliseconds while the consumer keeps up.** At 100
+- Delay stays in tens of milliseconds while the consumer keeps up. At 100
   msg/s one consumer is close to its capacity and a queue starts to form: the
   95th percentile jumps to 377 ms. The occasional maximum of half a second is
   the first messages after the consumer joins the group.
-- **The database's CPU sets the ingestion rate.** The same code gave 180
+- The database's CPU sets the ingestion rate. The same code gave 180
   payments per second per consumer on an M3 (native) and 35 on a 2019 laptop
   CPU (Docker). Sizing this for production means sizing the SurrealDB nodes, not Kafka.
 
-**Under load.** We pushed 400,000 payments over 50,000 customers through this
+Under load, we pushed 400,000 payments over 50,000 customers through this
 pipeline on the home server, to find where it breaks:
 [stress/STRESS.md](stress/STRESS.md). Kafka kept every message while
 SurrealDB 3.2.4 was hung (matching a known storage-engine bug), and the measured limits are the ring
 sweep (linear in the week's transfers), the payer's history in each payment,
 and `fn::reconcile()` at 72 s on 900,688 entries.
 
-**Scalability.** More throughput means more partitions and more consumers in the
+Scalability: more throughput means more partitions and more consumers in the
 group `ledger`, up to one consumer per partition, and more SurrealDB nodes
 behind them: the compute nodes are stateless over TiKV ([CLUSTER.md](CLUSTER.md)),
 so they scale out like the consumers. Kafka itself scales by adding brokers and
@@ -772,7 +772,7 @@ spreading partitions. The next step on our side would be sending several
 payments per HTTP request (each still its own transaction), which removes a
 round trip per message.
 
-**Consistency.** Each payment is atomic and isolated in SurrealDB; the ledger is
+Consistency: each payment is atomic and isolated in SurrealDB; the ledger is
 never half written, which `fn::reconcile()` checks. Order is guaranteed per
 account (the key), and event time fixes what partitions do not order. Delivery
 is at least once from Kafka and exactly one effect in the database thanks to
@@ -784,19 +784,19 @@ redeliver it, because its offset was committed; `fn::reconcile()` and
 comparing committed offsets with message records found it
 ([stress/STRESS.md](stress/STRESS.md), section 2).
 
-**Limits of this setup:**
+Limits of this setup:
 
-- **One broker.** Every partition has one copy, so this shows topics,
+- One broker. Every partition has one copy, so this shows topics,
   partitions, groups and offsets, not Kafka's own fault tolerance. Production
   would run three brokers with replication factor 3 and
   `min.insync.replicas=2`.
-- **The consumer signs in as root**, like the other bank-side scripts. A
+- The consumer signs in as root, like the other bank-side scripts. A
   deployment would give it a database user that can only call
   `fn::stream_apply`.
-- **Synthetic traffic.** Payments are generated, with planted fraud; the fraud
+- Synthetic traffic. Payments are generated, with planted fraud; the fraud
   thresholds are illustrative, not calibrated on real data. Payers start with
   2,000 EUR and pay 42 EUR on average, so at 10 msg/s they run out after
   about 80 minutes and payments start coming back `insufficient_funds`.
-- **Replay window.** Payments older than 7 days are refused (`invalid_time`),
+- Replay window. Payments older than 7 days are refused (`invalid_time`),
   which matches Kafka's default retention; replaying an older backup of the
   topic would need that bound raised.
